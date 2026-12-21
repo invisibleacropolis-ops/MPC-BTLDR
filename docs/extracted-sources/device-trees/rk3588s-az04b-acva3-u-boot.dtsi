@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2025 inMusic Brands, Ltd.
+ */
+
+#include "rk3588s-az04b-u-boot.dtsi"
+#include "az0x-akai-keys.dtsi"

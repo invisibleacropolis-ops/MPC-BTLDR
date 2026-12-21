@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2023 inMusic Brands, Ltd.
+ */
+
+&center_thermal {
+	polling-delay-passive = <100>;
+	polling-delay = <500>;
+
+	/delete-node/ trips;
+	trips {
+		center_warm: trip-point-0 {
+			temperature = <75000>;
+			hysteresis = <2000>;
+			type = "active";
+		};
+
+		center_target: trip-point-1 {
+			temperature = <85000>;
+			hysteresis = <2000>;
+			type = "active";
+		};
+
+		center_critical: trip-point-2 {
+			temperature = <115000>;
+			hysteresis = <2000>;
+			type = "critical";
+		};
+	};
+
+	cooling-maps {
+		map0 {
+			trip = <&center_warm>;
+			cooling-device = <&fan 1 1>;
+			contribution = <1024>;
+		};
+
+		map1 {
+			trip = <&center_target>;
+			cooling-device = <&fan 2 THERMAL_NO_LIMIT>;
+			contribution = <1024>;
+		};
+	};
+};

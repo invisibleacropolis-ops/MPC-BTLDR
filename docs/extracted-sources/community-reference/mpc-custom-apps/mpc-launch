@@ -1,0 +1,227 @@
+#!/bin/sh
+# mpc-launch: run custom apps in place of the stock MPC app on an MPC OS standalone device, and always give the
+# device back. Runs on the device, as root.
+#
+#   mpc-launch list                     the installed apps (/data/mpc-launcher/apps/*/app.conf)
+#   mpc-launch menu                     a session: stop the stock app once, show the app picker; leaving an app shows
+#                                       the picker again, its "Back to MPC" (or MAIN) ends the session
+#   mpc-launch start APP [SECONDS]      self-test, stop the stock app, run APP; the stock app starts again after it
+#   mpc-launch stop                     end the running app or session (the stock app starts again)
+#   mpc-launch status                   what runs, the stock app, the last log lines
+#   mpc-launch after                    (the unit's own: waits for the display to be let go, logs the end; not for hand use)
+#
+# Every app runs with the remote addin preloaded (mpc-addin-remote with MPC_REMOTE_ADDIN_PROCESS support), on the
+# port MPC's own addin uses, so the same tunnel and tools see and drive whichever is running. The stock app comes
+# back however it ends: an app's own exit, the SECONDS deadline (0 = none), a crash (ExecStopPost), or `stop`.
+# Nothing is written outside /data/mpc-launcher, /run/mpc-launcher and the folders an app's BIND names.
+#
+# An app is a folder /data/mpc-launcher/apps/NAME with an app.conf of shell assignments:
+#   TITLE="Melodee"                  the name the picker shows (default: the folder's name)
+#   EXEC=bin/melodee                 the binary, relative to the folder (required)
+#   ARGS="--runtime-dir /run/mpc-launcher/NAME"   its arguments; "@SECONDS@" becomes the deadline (0 in a session)
+#   SELF_TEST="--self-test /run/mpc-launcher/self-test.wav"   run before the stock app stops; empty skips it
+#   BIND="/nvme/MelodeeCard:/media/card
+#   /nvme/VST2 Plugins:/media/card/Melodee/Plugins/MPC:ro"
+#                                    folders the app alone sees elsewhere, one SOURCE:TARGET[:ro] a line (spaces are
+#                                    fine; :ro = read-only). A SOURCE is made if missing, and so is a TARGET inside
+#                                    another pair's TARGET (in that pair's SOURCE). An app made for an SD card finds
+#                                    one, with nothing changed for MPC.
+# The picker itself is /data/mpc-launcher/menu/sample-base (`--app menu`, sample-base branch live3).
+set -u
+# The MPC_LAUNCH_* variables exist for tests/test_mpc_launch.sh; on a device none is set.
+ROOT=${MPC_LAUNCH_ROOT:-/data/mpc-launcher}
+RUN=${MPC_LAUNCH_RUN:-/run/mpc-launcher}
+UNIT=mpc-launcher-app
+LOG=$RUN/app.log
+MENU=$ROOT/menu/sample-base
+SETTINGS=${MPC_LAUNCH_SETTINGS:-/data/Settings/MPC/MPC.settings}   # MPC's own settings (Enhancements.*)
+DRI_CLIENTS=${MPC_LAUNCH_DRI_CLIENTS:-/sys/kernel/debug/dri/0/clients}   # who holds the display, and who is master
+MIN_UP=${MPC_LAUNCH_MIN_UP:-10}                 # seconds MPC must have been running before it is stopped
+DISPLAY_WAIT=${MPC_LAUNCH_DISPLAY_WAIT:-5}      # seconds to wait, at most, for the display to be let go
+
+# The device: which stock service to stop and which surface port the remote addin hooks.
+device() {
+    MODEL=${MPC_LAUNCH_MODEL:-$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)}
+    case "$MODEL" in
+    *"MPC Live III"*) STOCK=acvs.service; SURFACE=Public ;;
+    *) if systemctl cat ac50.service >/dev/null 2>&1; then STOCK=ac50.service; SURFACE=Private   # MPC Sample
+       else STOCK=acvs.service; SURFACE=Private; fi ;;
+    esac
+}
+
+# One line of JSON per start, refusal and stop in $RUN/events, and the last one in words in $RUN/last.
+event() { # NAME [TEXT]
+    t=$(printf %s "${2:-}" | tr -d '"\\' | tr '\n' ' ')
+    printf '{"t":%s,"event":"%s","app":"%s","text":"%s"}\n' "$(date +%s)" "$1" "$(cat $RUN/app 2>/dev/null)" "$t" >> $RUN/events 2>/dev/null
+    [ -n "${2:-}" ] && echo "$2" > $RUN/last 2>/dev/null
+    return 0
+}
+
+# Enhancements.Launchers in MPC's saved settings. Off (a crash switches it off): the tiles are gone, and only an ssh start
+# still works, so say so; MPC_LAUNCH_REQUIRE_LAUNCHERS=1 refuses instead. Missing (an OS without Launchers): fine.
+launchers_check() {
+    v=$(sed -n 's/.*name="Enhancements.Launchers" val="\([0-9]*\)".*/\1/p' "$SETTINGS" 2>/dev/null | tail -n 1)
+    [ "$v" = 0 ] || return 0
+    echo "Enhancements.Launchers is off in MPC's settings: the Mode menu shows no Launcher tiles (the Plugin Manager's web page turns it on)"
+    event warning "Launchers enhancement off"
+    [ "${MPC_LAUNCH_REQUIRE_LAUNCHERS:-0}" = 1 ] && return 1
+    return 0
+}
+
+# Do not stop MPC in its first seconds: a stop that early is treated as a crash in the 3.11 emulator (not on the
+# device in tests, but nothing needs it). Waits out the rest of MIN_UP, never more.
+settle() {
+    systemctl is-active --quiet $STOCK || return 0
+    ts=$(systemctl show $STOCK -p ActiveEnterTimestampMonotonic 2>/dev/null | sed 's/.*=//')
+    case "$ts" in ''|*[!0-9]*) return 0 ;; esac
+    up=$(cut -d. -f1 "${MPC_LAUNCH_UPTIME:-/proc/uptime}" 2>/dev/null); up=${up:-0}
+    age=$((up - ts / 1000000))
+    if [ "$age" -ge 0 ] && [ "$age" -lt "$MIN_UP" ]; then
+        echo "MPC started $age s ago; waiting $((MIN_UP - age)) s before stopping it"
+        sleep $((MIN_UP - age))
+    fi
+    return 0
+}
+
+# After the app has ended, before MPC starts: let the display go. MPC started while an app still held it aborts at
+# display start (three aborts in a row, 2026-12-02). Waits for no DRM master, at most DISPLAY_WAIT s; MPC starts after
+# this whatever it finds (the unit's last command is the start).
+wait_display() {
+    [ -r "$DRI_CLIENTS" ] || return 0
+    n=0
+    while :; do
+        held=$(awk 'NR > 1 && $4 == "y" { printf "%s(%s) ", $1, $2 }' "$DRI_CLIENTS" 2>/dev/null)
+        [ -z "$held" ] && return 0
+        [ "$n" -ge "$DISPLAY_WAIT" ] && break
+        sleep 1; n=$((n + 1))
+    done
+    echo "the display is still held by $held; starting MPC anyway"
+    event warning "display still held by $held"
+    return 0
+}
+
+# Reads apps/$1/app.conf into DIR, BIN, EXEC, ARGS, SELF_TEST, BIND, TITLE. False when the app is missing.
+load_app() {
+    DIR=$ROOT/apps/$1
+    [ -f "$DIR/app.conf" ] || { echo "no app $1 (mpc-launch list)"; return 1; }
+    TITLE=; EXEC=; ARGS=; SELF_TEST=; BIND=
+    . "$DIR/app.conf"
+    BIN=$DIR/$EXEC
+    [ -x "$BIN" ] || { echo "no binary $BIN"; return 1; }
+}
+
+# The app's self-test, while the stock app still runs.
+self_test() {
+    [ -z "$2" ] && return 0
+    "$1" $2 > $RUN/self-test.log 2>&1 && return 0
+    echo "self-test of $1 failed; the stock app keeps running"; tail -n 20 $RUN/self-test.log; return 1
+}
+
+# BIND lines -> folders made, and one systemd-run property each in the positional parameters' place: prints the
+# properties one a line (bind_props), for run_unit to read back.
+bind_props() {
+    echo "$1" | while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        src=${line%%:*}; rest=${line#*:}; dst=${rest%%:*}; opt=${rest#"$dst"}
+        mkdir -p "$src"
+        # A target inside another pair's target: its mount point is made in that pair's source.
+        echo "$1" | while IFS= read -r other; do
+            osrc=${other%%:*}; orest=${other#*:}; odst=${orest%%:*}
+            case "$dst" in "$odst"/*) mkdir -p "$osrc/${dst#"$odst"/}" ;; esac
+        done
+        # Each side quoted on its own: systemd reads a quoted "a:b" as one path.
+        if [ "$opt" = ":ro" ]; then echo "BindReadOnlyPaths=\"$src\":\"$dst\""; else echo "BindPaths=\"$src\":\"$dst\""; fi
+    done
+}
+
+# systemd-run the unit: the stock app stops before and starts after, whatever happens in between.
+run_unit() { # BIND lines, then the command
+    PROPS=$(bind_props "$1"); shift
+    # One --property per bind, inserted ahead of the command.
+    if [ -n "$PROPS" ]; then
+        OLD_IFS=$IFS; IFS='
+'
+        set -- $(echo "$PROPS" | sed 's/^/--property=/') "$@"
+        IFS=$OLD_IFS
+    fi
+    systemctl reset-failed $UNIT 2>/dev/null
+    : > $LOG   # systemd appends to an existing file: each run starts with an empty log
+    systemd-run --unit=$UNIT --collect \
+        --property=ExecStartPre="/bin/systemctl stop $STOCK" \
+        --property=ExecStopPost="/bin/sh -c '[ -f $ROOT/mpc-launch ] && /bin/sh $ROOT/mpc-launch after; /bin/systemctl start $STOCK'" \
+        --property=StandardOutput=file:$LOG --property=StandardError=file:$LOG \
+        --setenv=LD_PRELOAD=$ROOT/remote/mpc_remote_addin.so \
+        --setenv=MPC_REMOTE_ADDIN_SURFACE=$SURFACE \
+        --setenv=MPC_REMOTE_ADDIN_CONF=$ROOT/remote/mpc_remote_addin.conf \
+        "$@"
+}
+
+case "${1:-}" in
+list)
+    for c in "$ROOT"/apps/*/app.conf; do [ -f "$c" ] && basename "$(dirname "$c")"; done
+    ;;
+start)
+    APP=${2:?app name}; DEADLINE=${3:-0}
+    load_app "$APP" || exit 1
+    device; mkdir -p $RUN
+    if systemctl is-active --quiet $UNIT; then echo "an app is already running (mpc-launch stop)"; event refused "an app is already running"; exit 1; fi
+    launchers_check || { event refused "Launchers enhancement off"; exit 1; }
+    self_test "$BIN" "$SELF_TEST" || { event refused "self-test of $APP failed"; exit 1; }
+    echo "$APP" > $RUN/app
+    settle
+    event start
+    # shellcheck disable=SC2086 # ARGS is split on purpose
+    run_unit "$BIND" --working-directory="$DIR" --setenv=MPC_REMOTE_ADDIN_PROCESS="$(basename "$EXEC")" \
+        "$BIN" $(printf %s "$ARGS" | sed "s/@SECONDS@/$DEADLINE/g")
+    ;;
+menu)
+    [ -x "$MENU" ] || { echo "no picker at $MENU (install.sh installs it)"; exit 1; }
+    if systemctl is-active --quiet $UNIT; then echo "already running (mpc-launch stop)"; exit 1; fi
+    device; mkdir -p $RUN
+    self_test "$MENU" "--self-test $RUN/self-test.wav" || exit 1
+    # Every app's private folders, made once for the whole session.
+    ALL=
+    for c in "$ROOT"/apps/*/app.conf; do
+        [ -f "$c" ] || continue
+        BIND=; . "$c"; [ -n "$BIND" ] && ALL="$ALL
+$BIND"
+    done
+    echo menu > $RUN/app
+    run_unit "$ALL" --working-directory=$ROOT /bin/sh "$ROOT/mpc-launch" session
+    ;;
+session)
+    # Inside the unit (see menu): the picker, then the chosen app, then the picker again.
+    while true; do
+        echo menu > $RUN/app
+        rm -f $RUN/choice
+        MPC_REMOTE_ADDIN_PROCESS=sample-base MPC_LAUNCHER_APPS=$ROOT/apps MPC_LAUNCHER_CHOICE=$RUN/choice \
+            "$MENU" --app menu --runtime-dir $RUN/menu
+        [ -s $RUN/choice ] || break   # Back to MPC
+        APP=$(cat $RUN/choice)
+        load_app "$APP" || continue
+        echo "$APP" > $RUN/app
+        echo "--- $APP"
+        # shellcheck disable=SC2086 # ARGS is split on purpose
+        (cd "$DIR" && MPC_REMOTE_ADDIN_PROCESS="$(basename "$EXEC")" exec "$BIN" $(printf %s "$ARGS" | sed "s/@SECONDS@/0/g"))
+        echo "--- $APP ended ($?)"
+    done
+    ;;
+after)
+    # The unit's ExecStopPost, ahead of MPC's start (which the unit does itself, whatever happens here).
+    device
+    event stop "ended: ${SERVICE_RESULT:-?} ${EXIT_STATUS:-}"
+    wait_display
+    ;;
+stop)
+    systemctl stop $UNIT
+    ;;
+status)
+    device
+    if systemctl is-active --quiet $UNIT; then echo "running: $(cat $RUN/app 2>/dev/null)"; else echo "running: none"; fi
+    echo "stock ($STOCK): $(systemctl is-active $STOCK)"
+    [ -f $LOG ] && tail -n 15 $LOG
+    ;;
+*)
+    sed -n 2,27p "$0"; exit 2
+    ;;
+esac

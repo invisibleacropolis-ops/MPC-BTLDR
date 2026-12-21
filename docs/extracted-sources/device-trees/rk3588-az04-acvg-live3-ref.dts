@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2023 inMusic Brands, Ltd.
+ */
+
+/dts-v1/;
+
+#include "rk3588-az04.dtsi"
+#include "rk3588-az04-pcie.dtsi"
+
+/ {
+	model = "Akai Professional MPC Live III";
+	compatible = "inmusic,acvg", "inmusic,az04", "rockchip,rk3588";
+	inmusic,product-code = "ACVG";
+
+	chosen {
+		inmusic,nvme-fitted;
+	};
+
+	analog_pwr: analog-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "analog_pwr";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-high;
+		gpio = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&analog_pwr_en>;
+		pinctrl-names = "default";
+		vin-supply = <&vcc19v_dcin>;
+	};
+};
+
+&backlight_dsi0 {
+	brightness-levels = <0 26 33 42 51 61 73 86 100 116 134
+		153 173 195 219 245 272 302 333 366 402
+		439 478 520 564 610 658 709 762 818 876
+		937 1000>;
+	default-brightness-level = <29>;
+	max-duty-cycle = <20000>;
+	status = "okay";
+};
+
+&combphy0_ps {
+	status = "okay";
+};
+
+&dsi0 {
+	assigned-clocks = <&cru CLK_DSIHOST0>;
+	assigned-clock-rates = <200000000>;
+	rockchip,lane-rate = <450>;
+	status = "okay";
+
+	dsi0_panel: panel@0 {
+		compatible = "urt,umoh-9522md-t";
+		reg = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcd_resetn0_1v8>;
+		backlight = <&backlight_dsi0>;
+		reset-gpios = <&gpio1 RK_PC0 GPIO_ACTIVE_LOW>;
+		rotation = <270>;
+		vdd1v8-supply = <&vcc_mipi_1v8>;
+		vdd3v3-supply = <&vcc_mipi_3v3>;
+
+		port {
+			dsi0_panel_in: endpoint {
+				remote-endpoint = <&dsi0_out_panel>;
+			};
+		};
+	};
+};
+
+&dsi0_in {
+	dsi0_in_vp3: endpoint {
+		remote-endpoint = <&vp3_out_dsi0>;
+	};
+};
+
+&dsi0_out {
+	dsi0_out_panel: endpoint {
+		remote-endpoint = <&dsi0_panel_in>;
+	};
+};
+
+&i2c6 {
+	status = "okay";
+
+        battery: battery@b {
+                compatible = "ti,bq40z50", "sbs,sbs-battery";
+                reg = <0xb>;
+                power-supplies = <&mains_power>;
+                sbs,i2c-retry-count = <2>;
+                sbs,poll-retry-count = <10>;
+        };
+};
+
+&i2c8 {
+	status = "okay";
+
+	ili2117@26 {
+		compatible = "ilitek,ili2117";
+		status = "okay";
+		reg = <0x26>, <0x62>;
+		reg-names = "default", "upgrade";
+		pinctrl-names = "default";
+		pinctrl-0 = <&tp0_int>, <&tp0_reset>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PC1 IRQ_TYPE_EDGE_FALLING>;
+		panel = <&dsi0_panel>;
+		reset-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&mains_power {
+	online-threshold-mv = <16500>;
+};
+
+&mipidcphy0 {
+	status = "okay";
+};
+
+&pinctrl {
+	pinctrl-0 = <&uart8_disable>;
+	pinctrl-names = "default";
+
+	uart8 {
+		uart8_disable: uart8-disable {
+			rockchip,pins =
+				<3 RK_PA2 RK_FUNC_GPIO &pcfg_output_high>,
+				<3 RK_PA3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&pwm3 {
+	status = "okay";
+};
+
+&sata0 {
+	status = "okay";
+};
+
+&sync_regulator {
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+&vp3 {
+	vp3_out_dsi0: endpoint@ROCKCHIP_VOP2_EP_MIPI0 {
+		reg = <ROCKCHIP_VOP2_EP_MIPI0>;
+		remote-endpoint = <&dsi0_in_vp3>;
+	};
+};

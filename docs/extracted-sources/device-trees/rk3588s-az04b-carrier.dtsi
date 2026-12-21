@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2025 inMusic Brands, Ltd.
+ */
+
+#include <dt-bindings/leds/common.h>
+#include <dt-bindings/soc/rockchip,vop2.h>
+#include <dt-bindings/usb/pd.h>
+#include "rk3588s-az04b.dtsi"
+
+/ {
+	analog_pwr: analog-pwr-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio4 RK_PA3 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&an_pwr_en>;
+		pinctrl-names = "default";
+		regulator-name = "analog_pwr";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc_sysin>;
+	};
+
+	backlight_dsi0: backlight-0 {
+		compatible = "pwm-backlight";
+		enable-gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&lcd_bl_en_0_1>;
+		pinctrl-names = "default";
+		pwms = <&pwm8 0 40000 0>;
+		power-supply = <&vcc_5v0_sys>;
+		status = "disabled";
+	};
+
+	leds: leds {
+		compatible = "gpio-leds";
+
+		heartbeat: led-1 {
+			gpios = <&gpio0 RK_PC2 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_ACTIVITY;
+			linux,default-trigger = "heartbeat";
+			pinctrl-names = "default";
+			pinctrl-0 = <&led_heartbeat>;
+		};
+	};
+
+	fan: pwm-fan {
+		compatible = "pwm-fan";
+		#cooling-cells = <2>;
+		cooling-levels = <0 90 160 255>;
+		fan-supply = <&vcc_sysin>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PC5 IRQ_TYPE_EDGE_FALLING>;
+		pinctrl-0 = <&fan_tach_in>;
+		pinctrl-names = "default";
+		pulses-per-revolution = <2>;
+		pwms = <&pwm2 0 40000 0>;
+	};
+
+	sdio_pwrseq: pwrseq-sdio {
+		compatible = "mmc-pwrseq-simple";
+		clocks = <&hym8563>;
+		clock-names = "ext_clock";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_reg_on_h>;
+		reset-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_LOW>;
+	};
+
+	vbus_a: vbus-a-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio3 RK_PB2 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&host1_pwr_en>;
+		pinctrl-names = "default";
+		regulator-name = "vbus-a";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-suppy = <&vcc_5v0_sys>;
+	};
+
+	vbus_b: vbus-b-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio3 RK_PB1 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&host0_pwr_en>;
+		pinctrl-names = "default";
+		regulator-name = "vbus-b";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-suppy = <&vcc_5v0_sys>;
+	};
+
+	vbus_otg: vbus-otg-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio3 RK_PA6 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&typec0_pwr_en>;
+		pinctrl-names = "default";
+		regulator-name = "vbus-otg";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-suppy = <&vcc_5v0_sys>;
+	};
+
+	vcc_19v_dcin: vcc-19v-dcin-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_19v_dcin";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <19000000>;
+		regulator-max-microvolt = <19000000>;
+	};
+
+	vcc_1v8: vcc-1v8-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v8";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vcc_3v3_io>;
+	};
+
+	vcc_3v3_io: vcc-3v3-io-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3_io";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc_19v_dcin>;
+	};
+
+	vcc_4v0_som: vcc-4v0-som-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_4v0_som";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <4000000>;
+		regulator-max-microvolt = <4000000>;
+		vin-supply = <&vcc_19v_dcin>;
+	};
+
+	vcc_5v0_sys: vcc-5v0-sys-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_5v0_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc_19v_dcin>;
+	};
+
+	vcc_mipi0_1v8: vcc-mipi0-1v8-regulator {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		regulator-name = "mipi0_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpio1 RK_PC4 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&mipi0_pwren_1v8>;
+		pinctrl-names = "default";
+		startup-delay-us = <10000>;
+		vin-supply = <&vcc_1v8>;
+	};
+
+	vcc_mipi0_3v3: vcc-mipi0-3v3-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "mipi0_3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio1 RK_PA4 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&mipi0_pwren_3v3>;
+		pinctrl-names = "default";
+		startup-delay-us = <10000>;
+		vin-supply = <&vcc_3v3_io>;
+	};
+
+	vcc_sata: vcc-sata-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_sata";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		enable-active-high;
+		gpio = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&sata_pwr_en>;
+		pinctrl-names = "default";
+		startup-delay-us = <20000>;
+		vin-supply = <&vcc_5v0_sys>;
+	};
+};
+
+&combphy2_psu {
+	status = "okay";
+};
+
+&i2c7 {
+	status = "okay";
+
+	usbc0: usb-typec@22 {
+		compatible = "fcs,fusb302";
+		reg = <0x22>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PB0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-0 = <&nint_cc>;
+		pinctrl-names = "default";
+		vbus-supply = <&vbus_otg>;
+
+		connector {
+			compatible = "usb-c-connector";
+			data-role = "dual";
+			label = "USB-C";
+			op-sink-microwatt = <0>;
+			/* fusb302 supports PD Rev 2.0 Ver 1.2 */
+			pd-revision = /bits/ 8 <0x2 0x0 0x1 0x2>;
+			power-role = "dual";
+			self-powered;
+			sink-pdos = <PDO_FIXED(5000, 0,
+				PDO_FIXED_USB_COMM |
+				PDO_FIXED_EXTPOWER |
+				PDO_FIXED_DUAL_ROLE |
+				PDO_FIXED_DATA_SWAP)>;
+			source-pdos = <PDO_FIXED(5000, 1000,
+				PDO_FIXED_USB_COMM |
+				PDO_FIXED_EXTPOWER |
+				PDO_FIXED_DUAL_ROLE |
+				PDO_FIXED_DATA_SWAP)>;
+			try-power-role = "sink";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					usbc0_hs: endpoint {
+						remote-endpoint = <&u2phy0_to_usbc0>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+
+					usbc0_ss: endpoint {
+						remote-endpoint = <&usb_host0_xhci_role_switch>;
+					};
+				};
+
+				port@2 {
+					reg = <2>;
+
+					usbc0_sbu: endpoint {
+						remote-endpoint = <&usbdp_phy0_sbu>;
+					};
+				};
+			};
+		};
+	};
+};
+
+&pinctrl {
+	usb {
+		nint_cc: nint-cc {
+			rockchip,pins = <1 RK_PB0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
+
+&mains_power {
+	adc-scale = <16>;
+	status = "okay";
+};
+
+&pwm2 {
+	status = "okay";
+};
+
+&sata0 {
+	sata-port@0 {
+		target-supply = <&vcc_sata>;
+	};
+};
+
+&sdio {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	disable-wp;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	no-mmc;
+	no-sd;
+	non-removable;
+	sd-uhs-sdr104;
+	vmmc-supply = <&vcc_3v3_io>;
+	vqmmc-supply = <&vcc_1v8>;
+	status = "okay";
+
+	wifi@1 {
+		compatible = "brcm,bcm43456-fmac";
+		reg = <1>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA0 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "host-wake";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_wake_host_h>;
+	};
+};
+
+&u2phy0 {
+	status = "okay";
+};
+
+&u2phy0_otg {
+	status = "okay";
+
+	port {
+		u2phy0_to_usbc0: endpoint {
+			remote-endpoint = <&usbc0_hs>;
+		};
+	};
+};
+
+&u2phy2 {
+	status = "okay";
+};
+
+&u2phy2_host {
+	phy-supply = <&vbus_b>;
+	status = "okay";
+};
+
+&u2phy3 {
+	status = "okay";
+};
+
+&u2phy3_host {
+	phy-supply = <&vbus_a>;
+};
+
+&usbdp_phy0 {
+	mode-switch;
+	orientation-switch;
+	sbu1-dc-gpios = <&gpio3 RK_PB5 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio3 RK_PB6 GPIO_ACTIVE_HIGH>;
+	status = "okay";
+
+	port {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		usbdp_phy0_sbu: endpoint@1 {
+			reg = <1>;
+			remote-endpoint = <&usbc0_sbu>;
+		};
+	};
+};
+
+&usb_host0_xhci {
+	usb-role-switch;
+	status = "okay";
+
+	port {
+		usb_host0_xhci_role_switch: endpoint {
+			remote-endpoint = <&usbc0_ss>;
+		};
+	};
+};
+
+&usb_host1_ehci {
+	status = "okay";
+};
+
+&usb_host1_ohci {
+	status = "okay";
+};
+
+&usb_host2_xhci {
+	status = "okay";
+};
+
+&uart9 {
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+
+	pinctrl-0 = <&uart9m2_xfer>, <&uart9m2_ctsn>, <&uart9m2_rtsn>;
+	pinctrl-names = "default";
+	uart-has-rtscts;
+	status = "okay";
+
+	bluetooth {
+		compatible = "brcm,bcm4345c5";
+		clocks = <&hym8563>;
+		clock-names = "lpo";
+		device-wakeup-gpios = <&gpio3 RK_PC3 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PC2 IRQ_TYPE_EDGE_RISING>;
+		interrupts-names = "host-wakeup";
+		max-speed = <3000000>;
+		pinctrl-0 = <&bt_reg_on_h>, <&bt_wake_host_h>, <&host_wake_bt_h>;
+		pinctrl-names = "default";
+		shutdown-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+		vbat-supply = <&vcc_3v3_io>;
+		vddio-supply = <&vcc_1v8>;
+	};
+};
+
+&vcc_sysin {
+	vin-supply = <&vcc_4v0_som>;
+};
+
+#include "rk3588-az04-thermal.dtsi"

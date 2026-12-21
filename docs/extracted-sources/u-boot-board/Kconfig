@@ -1,0 +1,35 @@
+if TARGET_INMUSIC_AZ04
+
+config SYS_BOARD
+	default "az04"
+
+config SYS_VENDOR
+	default "inmusic"
+
+config SYS_CONFIG_NAME
+	default "az04"
+
+config BOARD_SPECIFIC_OPTIONS # dummy
+	def_bool y
+
+config AZ0X_EXTRA_PARTITIONS
+	string "Extra partition specifications"
+	default ""
+	help
+	  Extra partitions to be inserted between the rootfs and the
+	  internal data partition.  Each partition specification must
+	  be terminated with a semicolon.
+
+config AZ0X_GENERATION_NUMBER
+	int "Generation number for rollback prevention"
+	default 1
+	help
+	  Generation number to embed for checking whether updates are
+	  permitted or if they go backwards.
+
+config AZ0X_DISABLE_SECURE_BOOT_SIGNING
+	bool "Disable signature verification on the stage2 bootloader"
+	help
+	  Do NOT enable this!
+
+endif
