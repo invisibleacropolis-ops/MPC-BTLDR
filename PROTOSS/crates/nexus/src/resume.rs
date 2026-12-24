@@ -90,7 +90,7 @@ impl Nexus {
             }
             let log = if i.at("log").is_null() { None } else { Some(fd(i.at("log"))?.into()) };
             let inst = Inst { name: name.clone(), pack: n.store.get(&id, i.at("pack").text())?, pid: i.at("pid").int().unwrap_or(0) as i32, key: i.at("key").text().into(), conn: i.at("conn").int().map(|c| c as u64),
-                              phase, since: now(), slot: i.at("slot").int().map(|s| s as usize), log, hello: i.at("hello").clone(), revive: false };
+                              phase, since: now(), slot: i.at("slot").int().map(|s| s as usize), log, hello: i.at("hello").clone(), turned: Default::default(), revive: false };
             n.insts.insert(name, inst);
         }
         let g = v.at("gen").int().and_then(|g| n.store.gen(g as u64)).ok_or("the generation is gone")?;

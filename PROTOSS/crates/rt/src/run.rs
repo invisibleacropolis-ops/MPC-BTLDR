@@ -1,11 +1,17 @@
 //! Playing: the host's side of a period, and a module's.
 
 use crate::arena::{Arena, Block, Desk2, Slot, SLOTS};
-use crate::event::Event;
+use crate::event::{Event, What};
 use crate::graph::Graph;
-use crate::{sys, CHANNELS, EVENTS, FRAMES, PARDON, STRIKES};
+use crate::{sys, CHANNELS, EVENTS, FRAMES, KEPT, PARDON, STRIKES};
+use std::collections::VecDeque;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering::*};
+
+/// A note that begins so many periods late does not begin any more.
+const STALE: u32 = 8;
+/// Everything else (above all the end of a note) is kept so long.
+const OLD: u32 = 64;
 
 /// What a module hears and says in one period. Ordinary memory of its own; it is copied from and to the arena.
 pub struct Io {
@@ -16,13 +22,18 @@ pub struct Io {
     lost: u32,
     frames: usize,
     used: usize,
+    /// The last period whose events were heard, of every slot; for ports that hear the same period, and for those that hear the one before.
+    heard: Option<[[u32; SLOTS]; 2]>,
+    /// What was sent in the last periods.
+    kept: VecDeque<(u32, Event)>,
 }
 
 impl Io {
     /// `outs` audio channels are written.
     pub fn new(outs: usize) -> Io {
         let ch = |n| (0..n).map(|_| vec![0.0; FRAMES]).collect();
-        Io { ain: ch(CHANNELS), aout: ch(CHANNELS), ein: Vec::with_capacity(4 * EVENTS), eout: Vec::with_capacity(EVENTS), lost: 0, frames: 0, used: outs.min(CHANNELS) }
+        Io { ain: ch(CHANNELS), aout: ch(CHANNELS), ein: Vec::with_capacity(4 * EVENTS), eout: Vec::with_capacity(EVENTS), lost: 0, frames: 0, used: outs.min(CHANNELS),
+             heard: None, kept: VecDeque::with_capacity(KEPT) }
     }
     /// An audio channel that comes in (everything wired to it, added up).
     pub fn input(&self, channel: usize) -> &[f32] {
@@ -58,12 +69,39 @@ impl Io {
         }
     }
 
-    fn gather(&mut self, a: &Arena, g: &Graph, slot: usize, cycle: u32) {
+    fn gather(&mut self, a: &Arena, g: &Graph, slot: usize, b: &Block) {
+        let cycle = b.cycle;
         self.ain.iter_mut().for_each(|c| c[..self.frames].fill(0.0));
         self.ein.clear();
+        let now = [cycle, cycle.wrapping_sub(1)];
+        // who has just come hears what is sent since it was wired in, also if it slept through its first period
+        let before = *self.heard.get_or_insert([0, 1].map(|late| [b.since.wrapping_sub(1 + late); SLOTS]));
+        // Sound that comes too late is silence, but a note must not get lost, and still less the end of one: what a listener missed comes first
+        // in the next period it hears. Those it is not wired to do not interest it.
+        let mut after = now.map(|c| [c; SLOTS]);
+        for e in g.edges[slot].iter().filter(|e| e.channels == 0) {
+            let (late, from) = (e.late as usize, e.from as usize % SLOTS);
+            let (want, last) = (now[late], before[late][from]);
+            if a.done(from).load(Acquire) != want {
+                after[late][from] = last;
+                continue;
+            }
+            if last == want.wrapping_sub(1) {
+                continue;
+            }
+            for (c, mut ev) in a.kept(from).filter(|(c, ev)| ev.port == e.first && (c.wrapping_sub(last) as i32) > 0 && (want.wrapping_sub(*c) as i32) > 0) {
+                if self.ein.len() < self.ein.capacity() && !(want.wrapping_sub(c) > STALE && matches!(ev.what, What::On(_))) {
+                    (ev.frame, ev.port) = (0, e.to);
+                    self.ein.push(ev);
+                }
+            }
+        }
+        self.heard = Some(after);
+        let missed = self.ein.len();
         for e in &g.edges[slot] {
-            // someone who is not done in time is silent
-            if a.done(e.from as usize).load(Acquire) != cycle {
+            // someone who is not done in time is silent; for events that is decided above, once
+            let on_time = if e.channels == 0 { after[e.late as usize][e.from as usize % SLOTS] == now[e.late as usize] } else { a.done(e.from as usize).load(Acquire) == now[e.late as usize] };
+            if !on_time {
                 continue;
             }
             for c in 0..e.channels as usize {
@@ -83,18 +121,29 @@ impl Io {
             }
         }
         // by insertion: keeps the order of equals, does not allocate, and is quick on what is nearly in order
-        for i in 1..self.ein.len() {
+        for i in missed + 1..self.ein.len() {
             let mut k = i;
-            while k > 0 && self.ein[k - 1].order() > self.ein[k].order() {
+            while k > missed && self.ein[k - 1].order() > self.ein[k].order() {
                 self.ein.swap(k - 1, k);
                 k -= 1;
             }
         }
     }
 
-    fn give(&self, s: &Slot) {
+    fn give(&mut self, s: &Slot, cycle: u32) {
         self.aout[..self.used].iter().enumerate().for_each(|(c, a)| s.audio(c, &a[..self.frames]));
         s.events(&self.eout, self.lost);
+        let age = |c: u32| cycle.wrapping_sub(c);
+        while self.kept.front().is_some_and(|k| age(k.0) > OLD) {
+            self.kept.pop_front();
+        }
+        s.kept(self.kept.iter());
+        for e in &self.eout {
+            if self.kept.len() == KEPT {
+                self.kept.pop_front();
+            }
+            self.kept.push_back((cycle, *e));
+        }
     }
 }
 
@@ -137,9 +186,9 @@ impl Seat {
             let b = self.arena.block();
             self.arena.fill_graph(b.graph, &mut self.graph, Some(self.slot));
             self.io.begin(b.frames as usize);
-            self.io.gather(&self.arena, &self.graph, self.slot, cycle);
+            self.io.gather(&self.arena, &self.graph, self.slot, &b);
             node.play(&b, &mut self.io);
-            self.io.give(&self.own);
+            self.io.give(&self.own, cycle);
             let end = sys::now();
             self.own.count(end - from, from - b.time.min(from));
             self.own.done(cycle);
@@ -166,6 +215,7 @@ pub struct Host {
     pub io: Io,
     graph: Graph,
     playing: u32,
+    since: u32,
     cycle: u32,
     strikes: [u32; SLOTS],
     good: [u32; SLOTS],
@@ -178,7 +228,7 @@ impl Host {
         let mut graph = Graph::default();
         // room for the most stages there can be: nothing is allocated while playing
         graph.stages.resize_with(SLOTS, || Vec::with_capacity(SLOTS));
-        Ok(Host { desk: Desk2::new(&arena)?, own: Slot::new(&arena, slot)?, slot, io: Io::new(outs), graph, playing: u32::MAX, cycle, strikes: [0; SLOTS], good: [0; SLOTS], arena })
+        Ok(Host { desk: Desk2::new(&arena)?, own: Slot::new(&arena, slot)?, slot, io: Io::new(outs), graph, playing: u32::MAX, since: 0, cycle, strikes: [0; SLOTS], good: [0; SLOTS], arena })
     }
 
     /// Play a period. `b` says when it is; its `deadline` is when the last one has to be done.
@@ -188,10 +238,10 @@ impl Host {
         let next = self.arena.next_graph();
         if next != self.playing {
             self.arena.fill_graph(next, &mut self.graph, None);
-            self.playing = next;
+            (self.playing, self.since) = (next, self.cycle);
         }
-        let b = Block { cycle: self.cycle, graph: next, frames: b.frames.min(FRAMES as u32), ..*b };
-        self.io.give(&self.own);
+        let b = Block { cycle: self.cycle, graph: next, since: self.since, frames: b.frames.min(FRAMES as u32), ..*b };
+        self.io.give(&self.own, self.cycle);
         self.desk.block(&b);
         self.own.done(self.cycle);
         let mut late = 0;
@@ -250,7 +300,7 @@ impl Host {
         }
         let frames = b.frames as usize;
         self.io.begin(frames);
-        self.io.gather(&self.arena, &self.graph, self.slot, self.cycle);
+        self.io.gather(&self.arena, &self.graph, self.slot, &b);
         let took = sys::now() - start;
         self.own.count(took, 0);
         Report { late, took }

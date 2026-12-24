@@ -77,6 +77,8 @@ pub struct Inst {
     pub slot: Option<usize>,
     pub log: Option<UnixStream>,
     pub hello: Value,
+    /// Parameters that were set since it last handed over its state.
+    pub turned: BTreeMap<String, Value>,
     /// It is here because the one before crashed.
     pub revive: bool,
 }
@@ -447,6 +449,9 @@ impl Nexus {
             Then::Relay(c, id) => self.reply(c, &id, r),
             Then::Set(c, id, module, param) => {
                 if let Ok(v) = &r {
+                    if let Some(i) = self.live.get(&module).and_then(|n| self.insts.get_mut(n)) {
+                        i.turned.insert(param.clone(), v.clone());
+                    }
                     self.publish(None, "param.changed", &obj! { "module" => module, "id" => param, "value" => v });
                 }
                 self.reply(c, &id, r);
@@ -508,7 +513,7 @@ impl Nexus {
         c.env("PROTOSS_BUS", self.run.join("bus.sock")).env("PROTOSS_ARENA", &self.arena.path).env("PROTOSS_INSTANCE", &name).env("PROTOSS_KEY", &key);
         c.env("PROTOSS_DIR", &pack.dir).env("PROTOSS_DATA", &data).env("PROTOSS_ROOT", &self.root).env("PROTOSS_RUN", &self.run).env_remove("PROTOSS_CORE");
         let child = sys::tie(&mut c).spawn().map_err(|e| format!("{}: {e}", pack.exec().display()))?;
-        let i = Inst { name: name.clone(), pack: pack.clone(), pid: child.id() as i32, key, conn: None, phase: Phase::Starting, since: now(), slot, log: Some(mine), hello: Value::Null, revive };
+        let i = Inst { name: name.clone(), pack: pack.clone(), pid: child.id() as i32, key, conn: None, phase: Phase::Starting, since: now(), slot, log: Some(mine), hello: Value::Null, turned: BTreeMap::new(), revive };
         self.insts.insert(name.clone(), i);
         Ok(name)
     }
@@ -786,7 +791,7 @@ impl Nexus {
                 (contract::Sort::Audio(n), contract::Sort::Audio(m)) => n.min(m) as u8,
                 _ => 0,
             };
-            l.push((to, rt::Edge { from, first: p.first as u8, to: q.first as u8, channels }));
+            l.push((to, rt::Edge { from, first: p.first as u8, to: q.first as u8, channels, late: q.late }));
         }
         let at = |host: bool| self.live.values().filter_map(|n| self.insts.get(n)).filter(move |i| i.pack.manifest.host == host).filter_map(|i| Some(i.slot? as u8)).collect::<Vec<_>>();
         rt::Graph::new(at(true).first().copied(), &at(false), &l).map_err(|e| {
@@ -830,6 +835,18 @@ impl Nexus {
     }
 
     /// Modules as everyone sees them, the core left out.
+    /// A module's parameters with the values they have now.
+    pub fn params(&self, id: &str) -> Option<Value> {
+        let i = self.live.get(id).and_then(|n| self.insts.get(n))?;
+        let kept = self.keeps.get(id).map(|k| k.1.at("params"));
+        let one = |p: &Value| {
+            let n = p.at("id").text();
+            let v = i.turned.get(n).or_else(|| kept.and_then(|k| k.find(n))).unwrap_or(p.at("default"));
+            p.clone().with("value", v.clone())
+        };
+        Some(i.hello.at("params").list().iter().map(one).collect::<Vec<Value>>().into())
+    }
+
     pub fn modules(&self) -> Vec<Value> {
         let one = |(id, p): (&String, &Pack)| {
             let i = self.live.get(id).and_then(|n| self.insts.get(n));

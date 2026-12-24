@@ -80,6 +80,8 @@ pub struct Port {
     pub sort: Sort,
     /// Its first channel among the module's channels in this direction (audio), or its number (events).
     pub first: u32,
+    /// It takes what was sent in the period before (`"late": true`, only for `in`): a wire back into a module that others work after.
+    pub late: bool,
 }
 
 /// Everything in `module.json`.
@@ -202,7 +204,11 @@ impl Manifest {
                 return Err(format!("ports: '{name}' is no name, or there twice"));
             }
             let first = &mut next[(dir == Dir::Out) as usize][kind];
-            ports.push(Port { name, dir, sort, first: *first });
+            let late = p.at("late").bool() == Some(true);
+            if late && dir == Dir::Out {
+                return Err(format!("ports: {name}: only what comes in can be late"));
+            }
+            ports.push(Port { name, dir, sort, first: *first, late });
             *first += n;
             if *first > 8 {
                 return Err("ports: 8 audio channels and 8 event ports in each direction at most".into());

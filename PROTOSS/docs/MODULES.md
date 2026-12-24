@@ -59,7 +59,7 @@ wb hello.say name=you
 | `provides` | Contracts it keeps: `"voice": "1.2"`, or several: `["1.2", "2.0"]` |
 | `requires` | Contracts it cannot do without. Also `core`, `rt` (if it has ports), `graph`, `gen`..., which the core keeps |
 | `wants` | Contracts it uses if they are there. Calls to anything not named here or in `requires` are refused |
-| `ports` | `{"name":"out","dir":"out","sort":"audio","channels":2}`, or `"sort":"events"` |
+| `ports` | `{"name":"out","dir":"out","sort":"audio","channels":2}`, or `"sort":"events"`. An `in` port with `"late":true` takes what was sent in the period before (rt 1.1): needed when two modules hear each other |
 | `wires` | Wires put in when it first appears: `[["tone:out","audio:main"]]`. If the player takes one out, it stays out |
 | `host` | `true` for the one module that drives the audio graph |
 | `handover` | `overlap` (default), or `exclusive` if it holds something only one can hold |

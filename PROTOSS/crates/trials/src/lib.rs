@@ -44,7 +44,7 @@ impl Drop for Dir {
     }
 }
 
-/// Make a package from a module's folder in the sources, with changes to its `module.json`.
+/// Make a package from a module's folder in the sources (or anywhere: an absolute path), with changes to its `module.json`.
 pub fn pack(to: &Path, from: &str, change: impl Fn(&mut Value)) -> PathBuf {
     let src = source().join(from);
     let mut j = base::parse(&fs::read_to_string(src.join("module.json")).unwrap()).unwrap();
@@ -59,7 +59,9 @@ pub fn pack(to: &Path, from: &str, change: impl Fn(&mut Value)) -> PathBuf {
             let one = [v.clone()];
             for v in if v.list().is_empty() { &one[..] } else { v.list() } {
                 let f = format!("{c}-{}.json", v.text().split('.').next().unwrap());
-                fs::copy(source().join("contracts").join(&f), d.join("contracts").join(&f)).unwrap();
+                // modules of another repository have their contracts beside them
+                let own = src.join("../contracts").join(&f);
+                fs::copy(if own.is_file() { own } else { source().join("contracts").join(&f) }, d.join("contracts").join(&f)).unwrap();
             }
         }
     }

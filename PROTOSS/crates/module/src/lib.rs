@@ -278,7 +278,8 @@ pub trait Module: 'static {
     fn message(&mut self, _m: Box<dyn Any + Send>, _ctx: &mut Ctx) {}
     /// Now and then, about ten times a second.
     fn tick(&mut self, _ctx: &mut Ctx) {}
-    /// How often `tick` is wanted. The default is never.
+    /// How often `tick` is wanted. The default is never. Asked again whenever something has happened, so a module that has nothing to do
+    /// can let the processor sleep.
     fn every(&self) -> Option<Duration> {
         None
     }
@@ -327,9 +328,10 @@ fn live(mut m: impl Module) -> Result<(), String> {
     m.open(&mut ctx)?;
     let quit = Arc::new(AtomicBool::new(false));
     let mut audio = None;
-    let (mut kept, mut ticked, every) = (Instant::now(), Instant::now(), m.every());
+    let (mut kept, mut ticked) = (Instant::now(), Instant::now());
     loop {
-        let nap = every.unwrap_or(Duration::from_secs(1)).min(if ctx.dirty { Duration::from_millis(100) } else { Duration::MAX });
+        let every = m.every();
+        let nap = every.map_or(Duration::from_secs(1), |e| e.saturating_sub(ticked.elapsed())).min(if ctx.dirty { Duration::from_millis(100) } else { Duration::MAX });
         let msg = match msgs.recv_timeout(nap) {
             Ok(m) => Some(m),
             Err(RecvTimeoutError::Timeout) => None,
@@ -411,7 +413,7 @@ fn live(mut m: impl Module) -> Result<(), String> {
                 link.answer(&id, &r);
             }
         }
-        if every.is_some_and(|e| ticked.elapsed() >= e) {
+        if m.every().is_some_and(|e| ticked.elapsed() >= e) {
             ticked = Instant::now();
             m.tick(&mut ctx);
         }

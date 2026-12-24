@@ -18,6 +18,9 @@ pub struct Edge {
     pub to: u8,
     /// Audio channels; 0: events.
     pub channels: u8,
+    /// What was sent in the period before comes in. The listener works before the one it listens to, so that a wire back
+    /// closes no circle.
+    pub late: bool,
 }
 
 /// Why wires do not make a graph.
@@ -57,9 +60,11 @@ impl Graph {
             }
             l.push(*e);
         }
+        // (who, after whom)
+        let after: Vec<(u8, u8)> = wires.iter().filter(|(to, e)| !(e.late && *to == e.from)).map(|(to, e)| if e.late { (e.from, *to) } else { (*to, e.from) }).collect();
         let mut left: Vec<u8> = slots.iter().copied().filter(|s| Some(*s) != host).collect();
         while !left.is_empty() {
-            let (now, later): (Vec<u8>, Vec<u8>) = left.iter().partition(|s| !g.edges[**s as usize].iter().any(|e| left.contains(&e.from)));
+            let (now, later): (Vec<u8>, Vec<u8>) = left.iter().partition(|s| !after.iter().any(|(who, whom)| who == *s && left.contains(whom)));
             if now.is_empty() {
                 return Err(GraphError::Circle(later.into_iter().map(usize::from).collect()));
             }
@@ -83,7 +88,7 @@ impl Graph {
         for (s, l) in self.edges.iter().enumerate() {
             put(2 + SLOTS + s, l.len() as u32);
             for (i, e) in l.iter().enumerate() {
-                put(2 + 2 * SLOTS + s * EDGES + i, u32::from_le_bytes([e.from, e.first, e.to, e.channels]));
+                put(2 + 2 * SLOTS + s * EDGES + i, u32::from_le_bytes([e.from, e.first, e.to | (e.late as u8) << 7, e.channels]));
             }
         }
     }
@@ -111,7 +116,7 @@ impl Graph {
             self.edges[s].clear();
             for i in 0..get(2 + SLOTS + s).min(EDGES as u32) as usize {
                 let [from, first, to, channels] = get(2 + 2 * SLOTS + s * EDGES + i).to_le_bytes();
-                self.edges[s].push(Edge { from: from % SLOTS as u8, first: first % 8, to: to % 8, channels: channels.min(8) });
+                self.edges[s].push(Edge { from: from % SLOTS as u8, first: first % 8, to: to % 8, channels: channels.min(8), late: to & 0x80 != 0 });
             }
         }
     }
@@ -121,7 +126,7 @@ impl Graph {
 mod tests {
     use super::*;
     fn e(from: u8) -> Edge {
-        Edge { from, first: 0, to: 0, channels: 2 }
+        Edge { from, first: 0, to: 0, channels: 2, late: false }
     }
     #[test]
     fn listeners_come_after_those_they_hear() {
@@ -133,6 +138,11 @@ mod tests {
         g.pack(&m);
         assert_eq!(Graph::unpack(&m), g);
         assert_eq!(Graph::new(None, &[1, 2, 3], &[(1, e(2)), (2, e(1))]), Err(GraphError::Circle(vec![1, 2])));
+        // a late wire back: 1 hears in the next period what 2 has sent, and works first
+        let g = Graph::new(None, &[2, 1], &[(1, Edge { late: true, ..e(2) }), (2, e(1))]).unwrap();
+        assert_eq!(g.stages, [vec![1], vec![2]]);
+        g.pack(&m);
+        assert_eq!(Graph::unpack(&m).edges, g.edges);
     }
     #[test]
     fn rubbish_in_memory_does_no_harm() {

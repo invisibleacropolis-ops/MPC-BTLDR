@@ -31,6 +31,8 @@ well under a millisecond, but nothing that must sound on time may depend on them
 - An event carries the exact sample it belongs to. A module gets the notes of this period in this period.
 - A module that is late is silent for that period. After 3 in a row the host stops waiting for it; after 32 in time it is
   back. So a broken voice costs its own sound, not everyone's.
+- Events are not lost with a late period. Each module also publishes what it sent in the periods before, and each listener takes from that exactly what it
+  missed, first thing in the next period. A note that would begin more than 8 periods late is left out; its end is kept for 64.
 - The core changes the graph by laying a new one beside the old and pointing to it. The host picks it up between two periods.
 
 Limits: 64 modules on the graph, 8 channels each way, 512 events and at most 1024 frames a period.

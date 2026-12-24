@@ -159,7 +159,8 @@ impl Nexus {
             }
             "core.keep" => {
                 if let Who::Module(n) = who {
-                    if let Some(i) = self.insts.get(n).filter(|i| i.phase == Phase::Live) {
+                    if let Some(i) = self.insts.get_mut(n).filter(|i| i.phase == Phase::Live) {
+                        i.turned.clear();
                         self.keeps.insert(i.pack.manifest.id.clone(), (i.pack.manifest.schema, args.clone(), true));
                     }
                 }
@@ -336,7 +337,7 @@ impl Nexus {
             }
             "param.list" => {
                 let want = args.at("module").text();
-                let l: Vec<(String, Value)> = self.live.iter().filter(|(id, _)| want.is_empty() || *id == want).filter_map(|(id, n)| Some((id.clone(), self.insts.get(n)?.hello.at("params").clone()))).filter(|(_, p)| !p.list().is_empty()).collect();
+                let l: Vec<(String, Value)> = self.live.iter().filter(|(id, _)| want.is_empty() || *id == want).filter_map(|(id, _)| Some((id.clone(), self.params(id)?))).filter(|(_, p)| !p.list().is_empty()).collect();
                 now_(Value::Obj(l))
             }
             "param.set" => {

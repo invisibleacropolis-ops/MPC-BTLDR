@@ -5,13 +5,16 @@ detailed work list of each repo is in that repo, in `docs/PROTOSS.md`.
 
 | Module | Contracts | Repo |
 |---|---|---|
-| `audio`: sound devices, the device's clock | `host@1`, `clock@1` | MPC-SEQ |
-| `seq`: sequencer, generators, MIDI effects | `seq@1`, `song@1`, `transport@1` | MPC-SEQ |
-| `panel`: pads, knobs, buttons, MIDI ports, screen, touch | `surface@1`, `midi@1`, `screen@1` | MPC-SEQ |
+| `audio`: sound devices, the device's clock, tempo and transport | `host@1`, `clock@1` | MPC-SEQ |
+| `seq`: sequencer, generators, MIDI effects | `seq@1` | MPC-SEQ |
+| `panel`: pads, knobs, buttons, MIDI ports | `surface@1`, `midi@1` | MPC-SEQ |
 | `voices`: the internal voices | `voice@1` | HARMrust |
-| `gui`: the shell around the pages; each page comes from its module | `gui@1`, `page@1` | MPC-GUI |
+| `gui`: the shell around the pages; each page comes from its module | `gui@1` | MPC-GUI |
 
-`simhost`, `beat` and `tone` stand in for them until then, and in tests afterwards.
+All of them are built and run together in tests (December 2026); none has run on the unit. `simhost`, `beat` and `tone` stand in for them in tests.
+
+A module of another repo has its contracts beside it, in `modules/contracts`. If it extends one that is defined here, it does so with a higher minor
+version and everything the old one has.
 
 ## Rules for every module
 

@@ -36,6 +36,8 @@ pub const FRAMES: usize = 1024;
 pub const CHANNELS: usize = 8;
 /// Events a module can send in one period.
 pub const EVENTS: usize = 512;
+/// Events of the last periods that are kept for a listener who missed them.
+pub const KEPT: usize = 256;
 /// So many periods late in a row, and the host no longer waits for a module.
 pub const STRIKES: u32 = 3;
 /// So many periods on time in a row, and it waits for it again.

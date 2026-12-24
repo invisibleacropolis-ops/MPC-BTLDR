@@ -29,10 +29,10 @@ fn seat(p: &Path, slot: usize, quit: &Arc<AtomicBool>, f: impl FnMut(&Block, &mu
 }
 
 fn audio(from: u8, to: u8) -> (u8, Edge) {
-    (to, Edge { from, first: 0, to: 0, channels: 2 })
+    (to, Edge { from, first: 0, to: 0, channels: 2, late: false })
 }
 fn events(from: u8, to: u8) -> (u8, Edge) {
-    (to, Edge { from, first: 0, to: 0, channels: 0 })
+    (to, Edge { from, first: 0, to: 0, channels: 0, late: false })
 }
 fn free(sample: i64) -> Block {
     Block { frames: 128, rate: 44_100, sample, free: true, ..Block::default() }
@@ -62,6 +62,92 @@ fn notes_and_audio_go_through_in_the_same_period() {
     assert_eq!(a.stats(2).count, 500);
     quit.store(true, Relaxed);
     t.into_iter().for_each(|t| t.join().unwrap());
+    std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn two_who_hear_each_other() {
+    let (p, a, d) = arena("late");
+    let quit = Arc::new(AtomicBool::new(false));
+    // 1 says which period it is; 2 answers with what it heard; 1 hears that in the next period, at the same frame
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let h2 = heard.clone();
+    let t = [
+        seat(&p, 1, &quit, move |b, io| {
+            h2.lock().unwrap().push((b.sample / 128, io.events().iter().map(|e| (e.key as i64, e.frame)).collect::<Vec<_>>()));
+            io.send(Event { frame: 5, key: (b.sample / 128) as u8, ..Event::default() });
+        }),
+        seat(&p, 2, &quit, |_, io| for e in io.events().to_vec() { io.send(e); }),
+    ];
+    let back = (1, Edge { late: true, ..events(2, 1).1 });
+    d.play(&a, &Graph::new(Some(0), &[0, 1, 2], &[events(1, 2), back]).unwrap());
+    let mut h = Host::take(Arena::open(&p).unwrap(), 0, 2).unwrap();
+    (0..100i64).for_each(|n| assert_eq!(h.cycle(&free(n * 128)).late, 0));
+    let l = heard.lock().unwrap();
+    assert!(l[0].1.is_empty() && l.len() == 100 && l[1..].iter().all(|(n, e)| e[..] == [(n - 1, 5)]), "{l:?}");
+    quit.store(true, Relaxed);
+    t.into_iter().for_each(|t| t.join().unwrap());
+    std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn a_note_is_not_lost_with_a_late_period() {
+    let (p, a, d) = arena("missed");
+    let quit = Arc::new(AtomicBool::new(false));
+    // 1 sends a start and an end in every period, and is slow now and then; so is 2, who listens
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let h2 = heard.clone();
+    let note = |n: i64, what| Event { note: n as u32, what, ..Event::default() };
+    let slow = |n: i64, every: i64, at: i64| if n % every == at { std::thread::sleep(Duration::from_millis(12)) };
+    let t = [
+        seat(&p, 1, &quit, move |b, io| {
+            let n = b.sample / 128;
+            io.send(note(n, What::On(1.0)));
+            io.send(Event { frame: 100, ..note(n, What::Off(0.0)) });
+            slow(n, 10, 3);
+        }),
+        seat(&p, 2, &quit, move |b, io| {
+            h2.lock().unwrap().extend(io.events().iter().map(|e| (e.note, matches!(e.what, What::On(_)))));
+            slow(b.sample / 128, 14, 5);
+        }),
+    ];
+    d.play(&a, &Graph::new(Some(0), &[0, 1, 2], &[events(1, 2)]).unwrap());
+    let mut h = Host::take(Arena::open(&p).unwrap(), 0, 2).unwrap();
+    let mut late = 0;
+    for n in 0..200i64 {
+        // the last ones without haste, so that everything has arrived at the end
+        let b = Block { sample: n * 128, ..if n < 190 { timed(8) } else { free(0) } };
+        late += h.cycle(&b).late;
+        std::thread::sleep(Duration::from_millis(if n < 190 { 1 } else { 15 }));
+    }
+    quit.store(true, Relaxed);
+    t.into_iter().for_each(|t| t.join().unwrap());
+    let l = heard.lock().unwrap();
+    assert!(late >= 20, "{late}");
+    // each once, in order, its start before its end. What 1 slept through it never sent.
+    assert!(l.chunks(2).all(|c| c[0] == (c[1].0, true) && !c[1].1), "{l:?}");
+    assert!(l.windows(2).all(|w| w[1].0 >= w[0].0) && l.len() as u64 == 2 * a.stats(1).count, "{} of {}: {l:?}", l.len(), 2 * a.stats(1).count);
+    std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn who_oversleeps_the_first_period_still_hears_it() {
+    let (p, a, d) = arena("first");
+    let quit = Arc::new(AtomicBool::new(false));
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let h2 = heard.clone();
+    let one = seat(&p, 1, &quit, |b, io| { io.send(Event { note: b.cycle, what: What::On(1.0), ..Event::default() }); });
+    // before 2 is wired in, 1 plays for nobody
+    d.play(&a, &Graph::new(Some(0), &[0, 1], &[]).unwrap());
+    let mut h = Host::take(Arena::open(&p).unwrap(), 0, 2).unwrap();
+    (0..5i64).for_each(|n| { h.cycle(&free(n * 128)); });
+    d.play(&a, &Graph::new(Some(0), &[0, 1, 2], &[events(1, 2)]).unwrap());
+    (5..7i64).for_each(|n| { h.cycle(&Block { sample: n * 128, ..timed(10) }); });
+    let two = seat(&p, 2, &quit, move |_, io| h2.lock().unwrap().extend(io.events().iter().map(|e| e.note)));
+    (7..12i64).for_each(|n| { h.cycle(&free(n * 128)); });
+    quit.store(true, Relaxed);
+    [one, two].into_iter().for_each(|t| t.join().unwrap());
+    assert_eq!(*heard.lock().unwrap(), (6..=12).collect::<Vec<u32>>());
     std::fs::remove_file(p).unwrap();
 }
 

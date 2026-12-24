@@ -14,7 +14,7 @@ use crate::beat::Beat;
 use crate::event::Event;
 use crate::graph::{Graph, GRAPH_WORDS};
 use crate::sys;
-use crate::{CHANNELS, EVENTS, FRAMES};
+use crate::{CHANNELS, EVENTS, FRAMES, KEPT};
 use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
@@ -43,11 +43,13 @@ const GRAPH_SIZE: usize = 16 << 10;
 const DONE: usize = 0;
 const EV_COUNT: usize = 4;
 const EV_LOST: usize = 8;
+const KEPT_COUNT: usize = 12;
 const STATS: usize = 64;
 const HIST: usize = 128;
 const AUDIO: usize = 4096;
 const EVS: usize = AUDIO + CHANNELS * FRAMES * 4;
-const _: () = assert!(EVS + EVENTS * 32 <= REGION && GRAPH0 + 3 * GRAPH_SIZE <= REGION && GRAPH_WORDS * 4 <= GRAPH_SIZE);
+const KEPT_EVS: usize = EVS + EVENTS * 32;
+const _: () = assert!(KEPT_EVS + KEPT * 32 <= REGION && GRAPH0 + 3 * GRAPH_SIZE <= REGION && GRAPH_WORDS * 4 <= GRAPH_SIZE);
 
 /// Time classes in the statistics: class *n* holds times up to 2^(n/2) µs or so.
 pub const CLASSES: usize = 32;
@@ -111,6 +113,8 @@ pub struct Block {
     pub free: bool,
     /// Which of the three graphs is played. The host fills it in.
     pub graph: u32,
+    /// The period it is played since (set by the host's side).
+    pub since: u32,
 }
 
 /// How a slot has been doing.
@@ -203,7 +207,7 @@ impl Arena {
     /// The period being played.
     pub fn block(&self) -> Block {
         let (w, q) = (|i: usize| self.all.w32(64 + 4 * i).load(Relaxed), |i: usize| self.all.w64(128 + 8 * i).load(Relaxed) as i64);
-        Block { cycle: w(0), frames: w(1).min(FRAMES as u32), rate: w(2), free: w(3) != 0, graph: w(4).min(2), sample: q(0), time: q(1), deadline: q(2),
+        Block { cycle: w(0), frames: w(1).min(FRAMES as u32), rate: w(2), free: w(3) != 0, graph: w(4).min(2), since: w(8), sample: q(0), time: q(1), deadline: q(2),
                 beat: Beat { sample: q(3), tick: q(4), bpm: (w(5), w(6)), playing: w(7) != 0 } }
     }
 
@@ -225,6 +229,13 @@ impl Arena {
         let base = SLOT0 + slot * REGION;
         let n = self.all.w32(base + EV_COUNT).load(Relaxed).min(EVENTS as u32) as usize;
         self.all.words(base + EVS, n * 8).chunks_exact(8).map(|w| Event::unpack(std::array::from_fn(|i| w[i].load(Relaxed))))
+    }
+
+    /// What a slot sent in the periods before, oldest first, and in which.
+    pub(crate) fn kept(&self, slot: usize) -> impl Iterator<Item = (u32, Event)> + '_ {
+        let base = SLOT0 + slot * REGION;
+        let n = self.all.w32(base + KEPT_COUNT).load(Relaxed).min(KEPT as u32) as usize;
+        self.all.words(base + KEPT_EVS, n * 8).chunks_exact(8).map(|w| (w[7].load(Relaxed), Event::unpack(std::array::from_fn(|i| w[i].load(Relaxed)))))
     }
 
     /// How a slot has been doing.
@@ -302,6 +313,15 @@ impl Slot {
             self.0.w32(EV_LOST).fetch_add(lost, Relaxed);
         }
     }
+    pub fn kept<'a>(&self, evs: impl Iterator<Item = &'a (u32, Event)>) {
+        let mut n = 0;
+        for (w, (cycle, e)) in self.0.words(KEPT_EVS, KEPT * 8).chunks_exact(8).zip(evs) {
+            w.iter().zip(e.pack()).for_each(|(w, v)| w.store(v, Relaxed));
+            w[7].store(*cycle, Relaxed);
+            n += 1;
+        }
+        self.0.w32(KEPT_COUNT).store(n, Relaxed);
+    }
     pub fn count(&self, took: i64, wake: i64) {
         let (t, w, q) = (took.max(0) as u64, wake.max(0) as u64, |i: usize| self.0.w64(STATS + 8 * i));
         q(0).fetch_add(1, Relaxed);
@@ -326,7 +346,7 @@ impl Desk2 {
     }
     pub fn block(&self, b: &Block) {
         let (w, q) = (|i: usize, v: u32| self.0.w32(64 + 4 * i).store(v, Relaxed), |i: usize, v: i64| self.0.w64(128 + 8 * i).store(v as u64, Relaxed));
-        [b.cycle, b.frames, b.rate, b.free as u32, b.graph, b.beat.bpm.0, b.beat.bpm.1, b.beat.playing as u32].into_iter().enumerate().for_each(|(i, v)| w(i, v));
+        [b.cycle, b.frames, b.rate, b.free as u32, b.graph, b.beat.bpm.0, b.beat.bpm.1, b.beat.playing as u32, b.since].into_iter().enumerate().for_each(|(i, v)| w(i, v));
         [b.sample, b.time, b.deadline, b.beat.sample, b.beat.tick].into_iter().enumerate().for_each(|(i, v)| q(i, v));
     }
     pub fn go(&self, slot: usize, cycle: u32) {

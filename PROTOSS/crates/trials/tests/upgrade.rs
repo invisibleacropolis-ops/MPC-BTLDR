@@ -233,7 +233,10 @@ fn the_same_input_gives_the_same_sound() {
     // the same program in a new instance sounds the same, too; another setting does not
     a.do_("module.restart", obj! { "id" => "tone" });
     assert_eq!(one(&a), x);
+    let gain = |a: &Agent| a.do_("param.list", obj! {}).at("tone").list().iter().find(|p| p.at("id").text() == "gain").and_then(|p| p.at("value").num());
+    assert!(gain(&a).is_some(), "before it was ever set: the default");
     a.do_("param.set", obj! { "module" => "tone", "id" => "gain", "value" => 0.21 });
+    assert!(gain(&a).is_some_and(|v| (v - 0.21).abs() < 1e-6));
     assert_ne!(one(&a), x);
 }
 
