@@ -133,6 +133,9 @@ fn a_crash_is_one_modules_own_affair() {
     assert_eq!((pid("beat"), pid("audio")), others);
     a.do_("module.start", obj! { "id" => "tone" });
     assert_eq!(a.do_("tone.count", obj! {}).at("played").int(), Some(1));
+    // turned off on purpose, everybody hears of it as well
+    a.do_("module.stop", obj! { "id" => "tone" });
+    assert_eq!(a.event("module.stopped").at("module").text(), "tone");
 }
 
 #[test]

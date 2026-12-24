@@ -19,9 +19,8 @@ The only list of what is done and what comes next. Measurements on the unit: doc
 2. `audio` on the unit: the codec, then the MOTU M4
 3. `panel` on the unit: control surface and MIDI ports
 4. Drivers for the glass and the touchscreen, for `gui`: the screen comes on
-5. The sequencer's pages as pages of modules
-6. Whole sessions as test plans, with injected pads and touches, and screenshots
-7. A settings page for the workbench, with the token on screen
+5. Whole sessions as test plans, with injected pads and touches, and screenshots
+6. A settings page for the workbench, with the token on screen
 
 ## Later, or if needed
 

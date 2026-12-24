@@ -101,4 +101,4 @@ One JSON object a line, over TCP port 7477 or the Unix socket `/run/protoss/mem/
 ```
 
 `tone@1.play` speaks a certain version of a contract. Lines may be 4 MB long; files travel in portions.
-Topics of the core: `core.line`, `gen.changed`, `gen.settled`, `gen.back`, `gen.off`, `module.crashed`, `module.failed`, `param.changed`.
+Topics of the core: `core.line`, `gen.changed`, `gen.settled`, `gen.back`, `gen.off`, `module.stopped`, `module.crashed`, `module.failed`, `param.changed`.
