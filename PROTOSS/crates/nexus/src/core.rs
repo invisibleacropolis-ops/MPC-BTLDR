@@ -494,7 +494,7 @@ impl Nexus {
         if m.target != "any" && m.target != here {
             return Err(format!("it was built for {}, this is {here}", m.target));
         }
-        let slot = if m.ports.is_empty() && !m.host {
+        let slot = if m.ports.is_empty() && !m.host && !m.driver {
             None
         } else {
             let s = (0..SLOTS).find(|s| !self.insts.values().any(|i| i.slot == Some(*s))).ok_or("all places on the graph are taken")?;
@@ -534,7 +534,11 @@ impl Nexus {
         (i.conn, i.hello, i.phase, i.since) = (Some(c), args.clone(), Phase::Joined, now());
         let m = &i.pack.manifest;
         let outs = m.ports.iter().filter(|p| p.dir == contract::Dir::Out).map(|p| if let contract::Sort::Audio(n) = p.sort { p.first + n } else { 0 }).max().unwrap_or(0);
-        let sched = self.policy.at(if m.host { "host" } else { "node" }).clone();
+        let sched = match () {
+            _ if m.driver && !self.policy.at("driver").is_null() => self.policy.at("driver"),
+            _ if m.host || m.driver => self.policy.at("host"),
+            _ => self.policy.at("node"),
+        }.clone();
         let r = obj! { "id" => &m.id, "slot" => i.slot, "outs" => outs, "sched" => sched };
         if let Some(c) = self.conns.get_mut(&c) {
             c.who = Who::Module(name);
@@ -775,11 +779,17 @@ impl Nexus {
 
     // --- the audio graph -----------------------------------------------------------------------------------------------
 
-    /// The place a name like `tone:out` means now.
+    /// The place a name like `tone:out` means now. What goes to the sound card and comes from it goes through the host's hands.
     fn place(&self, name: &str) -> Option<(u8, contract::Port)> {
         let (id, port) = name.split_once(':')?;
         let i = self.insts.get(self.live.get(id)?)?;
-        Some((i.slot? as u8, i.pack.manifest.port(port)?.clone()))
+        let p = i.pack.manifest.port(port)?.clone();
+        Some((if i.pack.manifest.driver { self.at(|m| m.host)? } else { i.slot? as u8 }, p))
+    }
+
+    /// The place of the first living module of a sort.
+    fn at(&self, is: impl Fn(&contract::Manifest) -> bool) -> Option<u8> {
+        self.live.values().filter_map(|n| self.insts.get(n)).filter(|i| is(&i.pack.manifest)).find_map(|i| Some(i.slot? as u8))
     }
 
     /// The graph as the wires and the living modules make it.
@@ -793,8 +803,8 @@ impl Nexus {
             };
             l.push((to, rt::Edge { from, first: p.first as u8, to: q.first as u8, channels, late: q.late }));
         }
-        let at = |host: bool| self.live.values().filter_map(|n| self.insts.get(n)).filter(move |i| i.pack.manifest.host == host).filter_map(|i| Some(i.slot? as u8)).collect::<Vec<_>>();
-        rt::Graph::new(at(true).first().copied(), &at(false), &l).map_err(|e| {
+        let nodes: Vec<u8> = self.live.values().filter_map(|n| self.insts.get(n)).filter(|i| !i.pack.manifest.host && !i.pack.manifest.driver).filter_map(|i| Some(i.slot? as u8)).collect();
+        rt::Graph::new(self.at(|m| m.host), &nodes, &l).map(|g| rt::Graph { driver: self.at(|m| m.driver), ..g }).map_err(|e| {
             let name = |s: &usize| self.insts.values().find(|i| i.slot == Some(*s)).map_or(String::new(), |i| i.pack.manifest.id.clone());
             match e {
                 rt::GraphError::Circle(s) => Fault::new("Circle", format!("{} would wait for each other", s.iter().map(name).collect::<Vec<_>>().join(", "))),

@@ -51,6 +51,8 @@ pub enum Problem {
     },
     /// More than one module drives the audio graph.
     Hosts(String, String),
+    /// More than one module drives the sound card.
+    Drivers(String, String),
 }
 
 impl Problem {
@@ -64,6 +66,7 @@ impl Problem {
             Problem::Clash { contract, major, modules } => obj! { "problem" => "Clash", "contract" => contract, "major" => *major, "modules" => vec![&modules.0, &modules.1] },
             Problem::Broken { module, contract, misses } => obj! { "problem" => "Broken", "module" => module, "contract" => contract, "misses" => misses.clone() },
             Problem::Hosts(a, b) => obj! { "problem" => "Hosts", "modules" => vec![a, b] },
+            Problem::Drivers(a, b) => obj! { "problem" => "Drivers", "modules" => vec![a, b] },
         };
         v.with("message", self.to_string())
     }
@@ -83,6 +86,7 @@ impl fmt::Display for Problem {
             Problem::Clash { contract, major, modules } => write!(f, "{} and {} both provide {contract}@{major}", modules.0, modules.1),
             Problem::Broken { module, contract, misses } => write!(f, "{module} no longer keeps {contract} ({}); that needs a new major number", misses.join("; ")),
             Problem::Hosts(a, b) => write!(f, "{a} and {b} both want to drive the audio graph"),
+            Problem::Drivers(a, b) => write!(f, "{a} and {b} both want to drive the sound card"),
         }
     }
 }
@@ -130,7 +134,7 @@ pub fn plan(roots: &[Pack], shelf: &[Pack], now: &BTreeMap<String, Pack>) -> Res
     };
     let mut problems = unmet;
     let mut seen: BTreeMap<(&str, u32), &str> = BTreeMap::new();
-    let mut host: Option<&str> = None;
+    let (mut host, mut driver): (Option<&str>, Option<&str>) = (None, None);
     for (id, s) in &p.set {
         for (c, v) in s.manifest.provides.iter().flat_map(|(c, v)| v.iter().map(move |v| (c, v))) {
             if let Some(other) = seen.insert((c, v.0), id) {
@@ -140,6 +144,11 @@ pub fn plan(roots: &[Pack], shelf: &[Pack], now: &BTreeMap<String, Pack>) -> Res
         if s.manifest.host {
             if let Some(h) = host.replace(id) {
                 problems.push(Problem::Hosts(h.into(), id.clone()));
+            }
+        }
+        if s.manifest.driver {
+            if let Some(d) = driver.replace(id) {
+                problems.push(Problem::Drivers(d.into(), id.clone()));
             }
         }
         if let Some(was) = now.get(id) {

@@ -1,4 +1,5 @@
 {
+  "driver": { "fifo": 91, "cpus": [7] },
   "host": { "fifo": 90, "cpus": [7] },
   "node": { "fifo": 88, "cpus": [4, 5, 6] }
 }

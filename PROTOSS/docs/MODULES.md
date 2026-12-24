@@ -61,7 +61,8 @@ wb hello.say name=you
 | `wants` | Contracts it uses if they are there. Calls to anything not named here or in `requires` are refused |
 | `ports` | `{"name":"out","dir":"out","sort":"audio","channels":2}`, or `"sort":"events"`. An `in` port with `"late":true` takes what was sent in the period before (rt 1.1): needed when two modules hear each other |
 | `wires` | Wires put in when it first appears: `[["tone:out","audio:main"]]`. If the player takes one out, it stays out |
-| `host` | `true` for the one module that drives the audio graph |
+| `host` | `true` for the one module that gives out the periods and works through the graph: whoever keeps the time |
+| `driver` | `true` for the one module that drives the sound card (rt 1.2). It is no part of the graph's work: it tells the host when its card wants a period and gets what is to be heard (`ctx.driver()`). What is wired to its ports is mixed by the host. Without it, or if it hangs, the host goes on by the timer |
 | `handover` | `overlap` (default), or `exclusive` if it holds something only one can hold |
 | `state` | `{"schema":2,"reads":[1,2]}`: the format it saves in, and those it can read. If a new version cannot read the old state, the upgrade is refused unless it is asked for with `--fresh` |
 | `start_ms`, `settle_ms` | How long it may take to get ready (5000); how long its trial is (3000) |

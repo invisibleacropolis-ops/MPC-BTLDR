@@ -312,7 +312,7 @@ impl Nexus {
                 }
                 let on = |w: &str| w.split_once(':').is_some_and(|(id, p)| self.live.contains_key(id) && self.plan.set.get(id).is_some_and(|m| m.manifest.port(p).is_some()));
                 let wires: Vec<Value> = self.wires.iter().map(|(a, b)| obj! { "from" => a, "to" => b, "live" => on(a) && on(b) }).collect();
-                now_(obj! { "wires" => wires, "stages" => g.stages.iter().map(|s| s.iter().map(name).collect::<Vec<_>>()).collect::<Vec<_>>(), "host" => g.host.as_ref().map(name), "ports" => ports })
+                now_(obj! { "wires" => wires, "stages" => g.stages.iter().map(|s| s.iter().map(name).collect::<Vec<_>>()).collect::<Vec<_>>(), "host" => g.host.as_ref().map(name), "driver" => g.driver.as_ref().map(name), "ports" => ports })
             }
             "graph.connect" | "graph.disconnect" => {
                 let w = (args.at("from").text().to_string(), args.at("to").text().to_string());

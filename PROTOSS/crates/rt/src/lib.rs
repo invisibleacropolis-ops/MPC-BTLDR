@@ -1,7 +1,7 @@
 //! The real-time plane.
 //!
 //! All modules with a real-time part share one block of memory, the **arena**. In every period the **host** (the module
-//! that owns the audio device) works through the graph: it wakes the modules of a stage, waits until they are done, and goes
+//! that keeps the time) works through the graph: it wakes the modules of a stage, waits until they are done, and goes
 //! on to the next. Each module reads what others have written and writes only into its own slot.
 //!
 //! What this gives:
@@ -17,6 +17,7 @@
 
 pub mod arena;
 pub mod beat;
+pub mod driver;
 pub mod event;
 pub mod graph;
 pub mod post;
@@ -25,6 +26,7 @@ pub mod sys;
 
 pub use arena::{Arena, Block, SlotStats, SLOTS};
 pub use beat::Beat;
+pub use driver::{Driver, Tick};
 pub use event::{Event, What};
 pub use post::Post;
 pub use graph::{Edge, Graph, GraphError};

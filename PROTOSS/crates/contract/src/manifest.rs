@@ -111,8 +111,10 @@ pub struct Manifest {
     pub ports: Vec<Port>,
     /// Wires that are put in when it is first used: from, to.
     pub wires: Vec<(String, String)>,
-    /// Drives the graph (the audio device). At most one may be in a set.
+    /// Drives the graph. At most one may be in a set.
     pub host: bool,
+    /// Drives the sound card, and tells the host when it wants a period. At most one may be in a set.
+    pub driver: bool,
     /// The new version can run beside the old one until the changeover. False: it holds something only one can hold.
     pub overlap: bool,
     /// The format of the state it saves, and the formats it can read.
@@ -224,7 +226,7 @@ impl Manifest {
         if !reads.contains(&schema) {
             reads.push(schema);
         }
-        if (!ports.is_empty() || j.at("host").bool() == Some(true)) && j.at("requires").at("rt").is_null() {
+        if (!ports.is_empty() || ["host", "driver"].iter().any(|k| j.at(k).bool() == Some(true))) && j.at("requires").at("rt").is_null() {
             // otherwise nobody could tell which modules a change of the shared memory concerns
             return Err("requires: a module with ports needs \"rt\"".into());
         }
@@ -237,6 +239,7 @@ impl Manifest {
             wants: one(versions(j.at("wants"), "wants")?),
             wires: wires.collect::<Result<_, _>>()?,
             host: j.at("host").bool().unwrap_or(false),
+            driver: j.at("driver").bool().unwrap_or(false),
             overlap: match j.at("handover").str() {
                 None | Some("overlap") => true,
                 Some("exclusive") => false,

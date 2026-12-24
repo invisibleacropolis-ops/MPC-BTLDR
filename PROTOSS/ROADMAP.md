@@ -9,14 +9,14 @@ The only list of what is done and what comes next. Measurements on the unit: doc
 - Core: upgrade while playing, trial, going back, crashes and hangs, replacing the core itself
 - Workbench over its own line: network, token, audit log, files, programs, jobs, test plans, measurements, recordings; USB gadget and DHCP written, not tried
 - `wb`
-- The real modules, in their own repos: `audio`, `seq`, `panel`, `voices`, `gui`, and a first page (`system`). A test starts all of them and replaces each while a song plays
+- The real modules, in their own repos: `clock`, `audio`, `seq`, `panel`, `voices`, `gui`, and a first page (`system`). A test starts all of them and replaces each while a song plays
 - Two modules may hear each other: a `late` port takes what was sent a period before (`rt` 1.1)
 - Card builder, start script, write guard: rehearsed with stand-ins for systemd and mount
 
 ## Next
 
 1. First start on the unit (ON_DEVICE 1 to 5). Step 5 decides about one process per module.
-2. `audio` on the unit: the codec, then the MOTU M4
+2. `clock` and `audio` on the unit: the codec, then the MOTU M4; how late the clock's thread is while the card runs, stops and comes back
 3. `panel` on the unit: control surface and MIDI ports
 4. Drivers for the glass and the touchscreen, for `gui`: the screen comes on
 5. Whole sessions as test plans, with injected pads and touches, and screenshots

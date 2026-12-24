@@ -26,8 +26,12 @@ well under a millisecond, but nothing that must sound on time may depend on them
 
 **Sound and notes** go through shared memory (`crates/rt`), without the core:
 
-- The audio module (the *host*) wakes the others each period, stage by stage: sequencer, then voices, then itself. Modules of the
+- The *host* gives out the periods. On the device that is the module `clock`: it keeps the time and does nothing else. It wakes the others
+  each period, stage by stage: sequencer, then voices, then it mixes what goes to the sound card. Modules of the
   same stage run at the same time on different processors. The order follows from the wires.
+- The *driver* of the sound card is a module of its own (`audio`). It tells the host when the card wants a period, and gets what is to be
+  heard. If it stops, hangs, crashes or is replaced, the host goes on by the timer: only the loudspeaker is silent, and when the driver
+  is back, the sound joins in where the song is.
 - An event carries the exact sample it belongs to. A module gets the notes of this period in this period.
 - A module that is late is silent for that period. After 3 in a row the host stops waiting for it; after 32 in time it is
   back. So a broken voice costs its own sound, not everyone's.
@@ -102,7 +106,7 @@ A package that says "minor" but takes something away is refused: the core compar
 - Started from the Mode Menu, in a systemd unit of its own. MPC OS is stopped only after the card has been checked.
 - That unit may read disks but not write them (`DeviceAllow`), so neither a bug nor a command line can damage the internal storage
   through its device. The start script tries the guard each time, and does not start without it. Files on MPC OS's own mounted partitions are guarded in `file.push` and `file.rm`, but not in `sys.sh`.
-- Priorities and processors are in `policy.json`: audio host SCHED_FIFO 90 on processor 7, the others 88 on 4 to 6. First guesses, from
+- Priorities and processors are in `policy.json`: the sound card's driver SCHED_FIFO 91 and the host 90 on processor 7, the others 88 on 4 to 6. First guesses, from
   MPC-SEQ's plan.
 - The kernel stays Akai's; it is signed and cannot be replaced. PROTOSS begins above it.
 

@@ -207,13 +207,13 @@ pub struct Report {
 
 /// The host's side: called once a period by whoever owns the audio device.
 pub struct Host {
-    arena: Arena,
-    desk: Desk2,
-    slot: usize,
-    own: Slot,
+    pub(crate) arena: Arena,
+    pub(crate) desk: Desk2,
+    pub(crate) slot: usize,
+    pub(crate) own: Slot,
     /// What the device brings in goes into its outputs before [`Host::cycle`]; what is to be heard is in its inputs after it.
     pub io: Io,
-    graph: Graph,
+    pub(crate) graph: Graph,
     playing: u32,
     since: u32,
     cycle: u32,

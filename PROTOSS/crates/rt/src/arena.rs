@@ -5,12 +5,13 @@
 //! | Host, 64 KB | the host | the period being played, the wake-up word of each slot, who was late |
 //! | Graphs, 64 KB | the core | three graphs; one is played, one may be about to be, one is free to write |
 //! | Clock, 64 KB | the keeper of the device's clock | reserved for MPC-SEQ's `SharedClock` (contract `clock`) |
-//! | Slots, 64 of 64 KB | the module that has the slot | "done" word, statistics, its audio and its events |
+//! | Slots, 64 of 64 KB | the module that has the slot | "done" word, statistics, its audio and its events; a driver's: when its period was due, and what came in |
 //!
 //! Every module maps all of it for reading and only its own slot for writing, so a stray write cannot reach another module.
 #![allow(unsafe_code)]
 
 use crate::beat::Beat;
+use crate::driver::Tick;
 use crate::event::Event;
 use crate::graph::{Graph, GRAPH_WORDS};
 use crate::sys;
@@ -19,7 +20,7 @@ use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::*};
+use std::sync::atomic::{fence, AtomicU32, AtomicU64, Ordering::*};
 
 /// Modules with a real-time part at the same time, both versions of one that is being replaced included.
 pub const SLOTS: usize = 64;
@@ -35,6 +36,7 @@ const MAGIC: u64 = u64::from_le_bytes(*b"PROTOSS\x01");
 const GO: usize = 1024;
 const LATE: usize = 2048;
 const LEFT_OUT: usize = 3072;
+const ANSWER: usize = 3584; // to which period of the driver, whether there is something to hear, and the host's slot
 // in the graphs' region
 const NEXT: usize = 0;
 const GRAPH0: usize = 4096;
@@ -46,6 +48,9 @@ const EV_LOST: usize = 8;
 const KEPT_COUNT: usize = 12;
 const STATS: usize = 64;
 const HIST: usize = 128;
+const TICK: usize = 1024; // a driver's: number, frames, device, latencies; time and position
+/// The host's slot: what is to be heard is in these channels, for the driver.
+pub(crate) const MIXED: usize = 2;
 const AUDIO: usize = 4096;
 const EVS: usize = AUDIO + CHANNELS * FRAMES * 4;
 const KEPT_EVS: usize = EVS + EVENTS * 32;
@@ -218,6 +223,23 @@ impl Arena {
         self.all.w32(GRAPHS + NEXT).load(Acquire).min(2)
     }
 
+    pub(crate) fn ticks(&self, slot: usize) -> &AtomicU32 {
+        self.all.w32(SLOT0 + slot * REGION + TICK)
+    }
+    /// What the driver in a slot wants, and the number of it. Even numbers are whole; an odd one is being written.
+    pub(crate) fn tick(&self, slot: usize) -> Tick {
+        let base = SLOT0 + slot * REGION + TICK;
+        let (w, q) = (|i: usize| self.all.w32(base + 4 * i).load(Relaxed), |i: usize| self.all.w64(base + 32 + 8 * i).load(Relaxed) as i64);
+        Tick { frames: w(1).min(FRAMES as u32), device: w(2) as u8, playback: w(3), capture: w(4), wake: q(0), position: q(1) }
+    }
+    pub(crate) fn answer(&self) -> &AtomicU32 {
+        self.all.w32(ANSWER)
+    }
+    /// Whether there is something to hear, and in whose slot.
+    pub(crate) fn answered(&self) -> (bool, usize) {
+        (self.all.w32(ANSWER + 4).load(Relaxed) != 0, self.all.w32(ANSWER + 8).load(Relaxed) as usize % SLOTS)
+    }
+
     /// Add the audio of a slot's channel to `to`.
     pub(crate) fn mix(&self, slot: usize, channel: usize, to: &mut [f32]) {
         let from = self.all.words(SLOT0 + slot * REGION + AUDIO + channel * FRAMES * 4, to.len().min(FRAMES));
@@ -305,6 +327,14 @@ impl Slot {
         let to = self.0.words(AUDIO + channel * FRAMES * 4, from.len().min(FRAMES));
         to.iter().zip(from).for_each(|(t, f)| t.store(f.to_bits(), Relaxed));
     }
+    pub fn tick(&self, n: u32, t: &Tick) {
+        self.0.w32(TICK).store(n.wrapping_sub(1), Relaxed);
+        fence(Release);
+        [t.frames, t.device as u32, t.playback, t.capture].into_iter().enumerate().for_each(|(i, v)| self.0.w32(TICK + 4 * (i + 1)).store(v, Relaxed));
+        [t.wake, t.position].into_iter().enumerate().for_each(|(i, v)| self.0.w64(TICK + 32 + 8 * i).store(v as u64, Relaxed));
+        self.0.w32(TICK).store(n, Release);
+        sys::wake(self.0.w32(TICK));
+    }
     pub fn events(&self, evs: &[Event], lost: u32) {
         let n = evs.len().min(EVENTS);
         self.0.words(EVS, n * 8).chunks_exact(8).zip(evs).for_each(|(w, e)| w.iter().zip(e.pack()).for_each(|(w, v)| w.store(v, Relaxed)));
@@ -352,6 +382,12 @@ impl Desk2 {
     pub fn go(&self, slot: usize, cycle: u32) {
         self.0.w32(GO + 4 * slot).store(cycle, Release);
         sys::wake(self.0.w32(GO + 4 * slot));
+    }
+    pub fn answer(&self, n: u32, heard: bool, slot: usize) {
+        self.0.w32(ANSWER + 4).store(heard as u32, Relaxed);
+        self.0.w32(ANSWER + 8).store(slot as u32, Relaxed);
+        self.0.w32(ANSWER).store(n, Release);
+        sys::wake(self.0.w32(ANSWER));
     }
     pub fn late(&self, slot: usize) {
         self.0.w32(LATE + 4 * slot).fetch_add(1, Relaxed);

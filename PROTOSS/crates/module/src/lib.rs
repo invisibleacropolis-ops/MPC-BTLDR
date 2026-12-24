@@ -210,6 +210,11 @@ impl Ctx {
         let slot = self.slot.ok_or("this module is not on the graph")?;
         Arena::open(&self.arena).and_then(|a| Host::take(a, slot, outs)).map_err(|e| e.to_string())
     }
+    /// The sound card's end of the shared memory, for the module that has `"driver": true`.
+    pub fn driver(&self) -> Result<rt::Driver, String> {
+        let slot = self.slot.ok_or("this module is not on the graph")?;
+        Arena::open(&self.arena).and_then(|a| rt::Driver::take(a, slot)).map_err(|e| e.to_string())
+    }
 }
 
 /// How an audio thread is to run.

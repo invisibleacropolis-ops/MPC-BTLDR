@@ -37,6 +37,8 @@ pub enum GraphError {
 pub struct Graph {
     /// The host's slot. Its outputs are there before the first stage, its inputs are taken after the last.
     pub host: Option<u8>,
+    /// The slot of the sound card's driver, which wakes the host ([`crate::Driver`]). It has no place in the order.
+    pub driver: Option<u8>,
     /// Slots that can work at the same time, stage after stage.
     pub stages: Vec<Vec<u8>>,
     /// The wires into each slot.
@@ -45,7 +47,7 @@ pub struct Graph {
 
 impl Default for Graph {
     fn default() -> Self {
-        Graph { host: None, stages: Vec::with_capacity(SLOTS), edges: (0..SLOTS).map(|_| Vec::with_capacity(EDGES)).collect() }
+        Graph { host: None, driver: None, stages: Vec::with_capacity(SLOTS), edges: (0..SLOTS).map(|_| Vec::with_capacity(EDGES)).collect() }
     }
 }
 
@@ -76,7 +78,7 @@ impl Graph {
 
     pub(crate) fn pack(&self, w: &[AtomicU32]) {
         let put = |i: usize, v: u32| w[i].store(v, Relaxed);
-        put(0, self.host.map_or(0, |h| h as u32 + 1));
+        put(0, self.host.map_or(0, |h| h as u32 + 1) | self.driver.map_or(0, |d| d as u32 + 1) << 8);
         let mut n = 0;
         for (s, stage) in self.stages.iter().enumerate() {
             for slot in stage {
@@ -103,7 +105,8 @@ impl Graph {
     /// Read a packed graph without allocating. Whatever is in memory, nothing gets out of bounds.
     pub(crate) fn fill(&mut self, w: &[AtomicU32], only: Option<usize>) {
         let get = |i: usize| w[i].load(Relaxed);
-        self.host = get(0).checked_sub(1).map(|h| h as u8 % SLOTS as u8);
+        let one = |v: u32| (v & 0xFF).checked_sub(1).map(|h| h as u8 % SLOTS as u8);
+        (self.host, self.driver) = (one(get(0)), one(get(0) >> 8));
         self.stages.iter_mut().for_each(Vec::clear);
         for v in (0..get(1).min(SLOTS as u32) as usize).map(|i| get(2 + i)) {
             let stage = (v >> 8) as usize % SLOTS;
@@ -132,7 +135,7 @@ mod tests {
     fn listeners_come_after_those_they_hear() {
         // 1 -> 2 -> 4, 3 -> 4 -> host 0 -> 1
         let w = [(2, e(1)), (4, e(2)), (4, e(3)), (0, e(4)), (1, e(0))];
-        let g = Graph::new(Some(0), &[0, 1, 2, 3, 4], &w).unwrap();
+        let g = Graph { driver: Some(9), ..Graph::new(Some(0), &[0, 1, 2, 3, 4], &w).unwrap() };
         assert_eq!(g.stages, [vec![1, 3], vec![2], vec![4]]);
         let m: Vec<AtomicU32> = (0..GRAPH_WORDS).map(|_| AtomicU32::new(0)).collect();
         g.pack(&m);
