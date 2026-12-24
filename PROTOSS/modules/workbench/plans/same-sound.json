@@ -1,0 +1,65 @@
+{
+ "about": "The same input gives the same sound, bit by bit, also after a module was started anew.",
+ "needs": [
+  "host.run"
+ ],
+ "vars": {
+  "module": "tone",
+  "periods": 2000
+ },
+ "steps": [
+  {
+   "do": "host.run",
+   "args": {
+    "periods": "$periods"
+   },
+   "save": {
+    "first": "hash"
+   },
+   "expect": [
+    [
+     "late",
+     "==",
+     0
+    ],
+    [
+     "from_silence",
+     "==",
+     true
+    ]
+   ]
+  },
+  {
+   "do": "module.restart",
+   "args": {
+    "id": "$module"
+   }
+  },
+  {
+   "repeat": 3,
+   "steps": [
+    {
+     "do": "host.run",
+     "args": {
+      "periods": "$periods"
+     },
+     "save": {
+      "times_real": "times_real"
+     },
+     "expect": [
+      [
+       "hash",
+       "==",
+       "$first"
+      ],
+      [
+       "late",
+       "==",
+       0
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

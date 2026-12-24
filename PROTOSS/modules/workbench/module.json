@@ -1,0 +1,33 @@
+{
+  "protoss": 1,
+  "id": "workbench",
+  "version": "0.1.0",
+  "about": "The agent's way into the device: link, files, programs, jobs, tests, measurements, recordings",
+  "exec": "bin/protoss-workbench",
+  "provides": {
+    "sys": "1.0",
+    "file": "1.0",
+    "job": "1.0",
+    "test": "1.0",
+    "bench": "1.0",
+    "tap": "1.0",
+    "link": "1.0"
+  },
+  "requires": {
+    "core": "1.0",
+    "graph": "1.0",
+    "gen": "1.0",
+    "rt": "1.0"
+  },
+  "handover": "exclusive",
+  "confirm": true,
+  "settle_ms": 3000,
+  "ports": [
+    {
+      "name": "tap",
+      "dir": "in",
+      "sort": "audio",
+      "channels": 2
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "contract": "tap",
+  "version": "1.0",
+  "about": "Recording from the audio graph",
+  "commands": {
+    "tap.record": {
+      "args": {
+        "from": {
+          "type": "str",
+          "needed": true
+        },
+        "seconds": {
+          "type": "num",
+          "needed": true
+        },
+        "name": {
+          "type": "str"
+        }
+      }
+    }
+  }
+}

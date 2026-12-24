@@ -1,0 +1,70 @@
+{
+  "contract": "file",
+  "version": "1.0",
+  "about": "Files of the unit",
+  "commands": {
+    "file.push": {
+      "args": {
+        "path": {
+          "type": "str",
+          "needed": true
+        },
+        "data": {
+          "type": "str",
+          "needed": true
+        },
+        "at": {
+          "type": "int"
+        },
+        "end": {
+          "type": "bool"
+        },
+        "sha256": {
+          "type": "str"
+        },
+        "mode": {
+          "type": "int"
+        },
+        "internal": {
+          "type": "bool"
+        }
+      }
+    },
+    "file.pull": {
+      "args": {
+        "path": {
+          "type": "str",
+          "needed": true
+        },
+        "at": {
+          "type": "int"
+        },
+        "max": {
+          "type": "int"
+        }
+      }
+    },
+    "file.ls": {
+      "args": {
+        "path": {
+          "type": "str",
+          "needed": true
+        }
+      }
+    },
+    "file.rm": {
+      "args": {
+        "path": {
+          "type": "str",
+          "needed": true
+        },
+        "all": {
+          "type": "bool"
+        },
+        "internal": {
+          "type": "bool"
+        }
+      }
+    }
+  }
+}

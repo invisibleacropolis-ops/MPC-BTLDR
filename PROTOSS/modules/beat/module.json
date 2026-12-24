@@ -1,0 +1,31 @@
+{
+  "protoss": 1,
+  "id": "beat",
+  "version": "0.1.0",
+  "about": "Practice module: sixteen steps",
+  "exec": "bin/protoss-beat",
+  "provides": {
+    "beat": "1.0"
+  },
+  "requires": {
+    "core": "1.0",
+    "rt": "1.0"
+  },
+  "wants": {
+    "clock": "1.0",
+    "tone": "1.0"
+  },
+  "ports": [
+    {
+      "name": "notes",
+      "dir": "out",
+      "sort": "events"
+    }
+  ],
+  "wires": [
+    [
+      "beat:notes",
+      "tone:notes"
+    ]
+  ]
+}

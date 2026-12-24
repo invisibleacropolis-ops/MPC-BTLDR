@@ -1,0 +1,12 @@
+[package]
+name = "protoss-rt"
+description = "The real-time plane: one block of shared memory in which the audio host and the modules work through each period together"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

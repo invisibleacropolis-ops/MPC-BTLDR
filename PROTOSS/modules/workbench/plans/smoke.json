@@ -1,0 +1,78 @@
+{
+ "about": "Is everything there and answering? Takes a second.",
+ "steps": [
+  {
+   "do": "core.info",
+   "expect": [
+    [
+     "gen",
+     "exists",
+     true
+    ],
+    [
+     "modules",
+     "exists",
+     true
+    ]
+   ]
+  },
+  {
+   "do": "module.list",
+   "note": "all modules run",
+   "save": {
+    "modules": ""
+   }
+  },
+  {
+   "for": "m",
+   "in": "$modules",
+   "steps": [
+    {
+     "do": "module.info",
+     "args": {
+      "id": "$m.id"
+     },
+     "expect": [
+      [
+       "manifest.id",
+       "==",
+       "$m.id"
+      ],
+      [
+       "key",
+       "exists",
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "do": "sys.info",
+   "save": {
+    "mb_free": "memory_mb.free"
+   },
+   "expect": [
+    [
+     "kernel",
+     "has",
+     "Linux"
+    ]
+   ]
+  },
+  {
+   "do": "rt.stats",
+   "expect": [
+    [
+     "period_us",
+     ">",
+     0
+    ]
+   ]
+  },
+  {
+   "do": "no.such",
+   "fails": "UnknownCommand"
+  }
+ ]
+}

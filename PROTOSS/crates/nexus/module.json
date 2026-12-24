@@ -1,0 +1,18 @@
+{
+  "protoss": 1,
+  "id": "nexus",
+  "kind": "core",
+  "version": "0.1.0",
+  "about": "The core",
+  "exec": "bin/protoss-nexus",
+  "provides": {
+    "core": "1.0",
+    "module": "1.0",
+    "pkg": "1.0",
+    "gen": "1.0",
+    "graph": "1.0",
+    "param": "1.0",
+    "rt": "1.1"
+  },
+  "settle_ms": 3000
+}

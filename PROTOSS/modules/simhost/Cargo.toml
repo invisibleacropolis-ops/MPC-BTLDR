@@ -1,0 +1,15 @@
+[package]
+name = "protoss-simhost"
+description = "An audio host without a sound card: paces the graph on the timer, or as fast as it goes"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+module.workspace = true
+rt.workspace = true
+
+[lints]
+workspace = true

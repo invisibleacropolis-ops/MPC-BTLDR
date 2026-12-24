@@ -1,0 +1,15 @@
+[package]
+name = "protoss-wb"
+description = "wb: the workbench's command line for an agent or a person at the computer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+contract.workspace = true
+module.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "protoss-contract"
+description = "Contracts between modules: versions, manifests, packages, the store, generations, and the planner that proves a change fits before it is made"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+
+[lints]
+workspace = true

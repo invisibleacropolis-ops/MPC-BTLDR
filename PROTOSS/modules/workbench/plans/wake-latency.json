@@ -1,0 +1,78 @@
+{
+ "about": "How late a thread wakes up that sleeps from period to period, like the audio thread: without and with real-time priority.",
+ "vars": {
+  "ms": 10000,
+  "most_us": 200,
+  "cpus": []
+ },
+ "steps": [
+  {
+   "do": "bench.run",
+   "args": {
+    "what": "wake",
+    "ms": "$ms",
+    "cpus": "$cpus"
+   },
+   "save": {
+    "job": "job"
+   }
+  },
+  {
+   "do": "job.wait",
+   "args": {
+    "id": "$job",
+    "ms": 600000
+   },
+   "timeout_ms": 600000,
+   "until": true,
+   "within_ms": 600000,
+   "save": {
+    "ordinary_us": "result"
+   },
+   "expect": [
+    [
+     "state",
+     "==",
+     "done"
+    ]
+   ]
+  },
+  {
+   "do": "bench.run",
+   "args": {
+    "what": "wake",
+    "ms": "$ms",
+    "cpus": "$cpus",
+    "fifo": 80
+   },
+   "save": {
+    "job": "job"
+   }
+  },
+  {
+   "do": "job.wait",
+   "args": {
+    "id": "$job",
+    "ms": 600000
+   },
+   "timeout_ms": 600000,
+   "until": true,
+   "within_ms": 600000,
+   "save": {
+    "real_time_us": "result"
+   },
+   "expect": [
+    [
+     "result.refused",
+     "len",
+     0
+    ],
+    [
+     "result.max",
+     "<",
+     "$most_us"
+    ]
+   ]
+  }
+ ]
+}

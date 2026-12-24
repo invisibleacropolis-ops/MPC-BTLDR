@@ -1,0 +1,28 @@
+{
+  "contract": "clock",
+  "version": "1.0",
+  "about": "The device's clock: time in samples since the machine was started, and the beat on it",
+  "commands": {
+    "clock.now": {
+      "args": {}
+    },
+    "clock.tempo": {
+      "args": {
+        "bpm": {
+          "type": "num",
+          "needed": true
+        }
+      }
+    },
+    "clock.start": {
+      "args": {
+        "tick": {
+          "type": "int"
+        }
+      }
+    },
+    "clock.stop": {
+      "args": {}
+    }
+  }
+}

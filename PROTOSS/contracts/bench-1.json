@@ -1,0 +1,30 @@
+{
+  "contract": "bench",
+  "version": "1.0",
+  "about": "What the hardware can do",
+  "commands": {
+    "bench.run": {
+      "args": {
+        "what": {
+          "type": "str",
+          "needed": true
+        },
+        "ms": {
+          "type": "int"
+        },
+        "mb": {
+          "type": "int"
+        },
+        "period_us": {
+          "type": "int"
+        },
+        "fifo": {
+          "type": "int"
+        },
+        "cpus": {
+          "type": "list"
+        }
+      }
+    }
+  }
+}

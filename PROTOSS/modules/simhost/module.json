@@ -1,0 +1,25 @@
+{
+  "protoss": 1,
+  "id": "audio",
+  "version": "0.1.0",
+  "about": "Audio host without a sound card, for simulation and tests",
+  "exec": "bin/protoss-simhost",
+  "provides": {
+    "host": "1.0",
+    "clock": "1.0"
+  },
+  "requires": {
+    "core": "1.0",
+    "rt": "1.0"
+  },
+  "host": true,
+  "handover": "exclusive",
+  "ports": [
+    {
+      "name": "main",
+      "dir": "in",
+      "sort": "audio",
+      "channels": 2
+    }
+  ]
+}

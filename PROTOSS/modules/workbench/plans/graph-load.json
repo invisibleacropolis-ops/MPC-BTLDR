@@ -1,0 +1,78 @@
+{
+ "about": "How long the modules take in the audio graph while the song runs, and whether anyone was late.",
+ "needs": [
+  "host",
+  "clock"
+ ],
+ "vars": {
+  "seconds": 5,
+  "most_late": 0
+ },
+ "steps": [
+  {
+   "do": "clock.start"
+  },
+  {
+   "sleep_ms": 500
+  },
+  {
+   "do": "rt.reset"
+  },
+  {
+   "do": "host.info",
+   "save": {
+    "behind_before": "behind"
+   }
+  },
+  {
+   "repeat": "$seconds",
+   "steps": [
+    {
+     "sleep_ms": 1000
+    },
+    {
+     "do": "rt.stats",
+     "note": "nobody is left out",
+     "expect": [
+      [
+       "left_out",
+       "len",
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "do": "rt.stats",
+   "save": {
+    "period_us": "period_us",
+    "late": "late",
+    "modules": "modules"
+   },
+   "expect": [
+    [
+     "late",
+     "<=",
+     "$most_late"
+    ]
+   ]
+  },
+  {
+   "do": "host.info",
+   "note": "the host began every period in time",
+   "expect": [
+    [
+     "behind",
+     "==",
+     "$behind_before"
+    ]
+   ]
+  }
+ ],
+ "always": [
+  {
+   "do": "clock.stop"
+  }
+ ]
+}
