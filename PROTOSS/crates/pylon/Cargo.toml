@@ -1,0 +1,14 @@
+[package]
+name = "protoss-pylon"
+description = "The one part that is never upgraded: starts the core, and goes back a generation if it cannot live"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+contract.workspace = true
+
+[lints]
+workspace = true

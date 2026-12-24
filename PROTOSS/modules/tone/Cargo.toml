@@ -1,0 +1,15 @@
+[package]
+name = "protoss-tone"
+description = "Practice module: plays notes; can also misbehave on request, to test the core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+module.workspace = true
+rt.workspace = true
+
+[lints]
+workspace = true

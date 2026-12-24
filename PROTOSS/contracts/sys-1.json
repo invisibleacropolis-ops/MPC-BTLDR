@@ -1,0 +1,34 @@
+{
+  "contract": "sys",
+  "version": "1.0",
+  "about": "The machine: how it is, and programs on it",
+  "commands": {
+    "sys.info": {
+      "args": {}
+    },
+    "sys.threads": {
+      "args": {
+        "all": {
+          "type": "bool"
+        }
+      }
+    },
+    "sys.sh": {
+      "args": {
+        "cmd": {
+          "type": "str",
+          "needed": true
+        },
+        "input": {
+          "type": "str"
+        },
+        "timeout_ms": {
+          "type": "int"
+        },
+        "devices": {
+          "type": "bool"
+        }
+      }
+    }
+  }
+}

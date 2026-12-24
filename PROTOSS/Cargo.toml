@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["crates/base", "crates/contract", "crates/rt", "crates/module", "crates/nexus", "crates/pylon", "crates/wb", "crates/trials",
+           "modules/workbench", "modules/simhost", "modules/beat", "modules/tone"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+rust-version = "1.88"
+
+[workspace.dependencies]
+base = { package = "protoss-base", path = "crates/base" }
+contract = { package = "protoss-contract", path = "crates/contract" }
+rt = { package = "protoss-rt", path = "crates/rt" }
+module = { package = "protoss-module", path = "crates/module" }
+
+[workspace.lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+
+# A module that panics must end as a process, so that the core sees it and brings it back.
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+# The tests play in real time and hash whole packages: that needs an optimised build, with checks left on.
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"

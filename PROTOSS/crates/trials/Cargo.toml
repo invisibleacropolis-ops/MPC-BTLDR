@@ -1,0 +1,15 @@
+[package]
+name = "protoss-trials"
+description = "The whole system at work: real processes, real packages, everything that can go wrong with an upgrade"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+contract.workspace = true
+module.workspace = true
+
+[lints]
+workspace = true

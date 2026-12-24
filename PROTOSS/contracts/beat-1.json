@@ -1,0 +1,14 @@
+{
+  "contract": "beat",
+  "version": "1.0",
+  "about": "Sixteen steps",
+  "commands": {
+    "beat.steps": {
+      "args": {
+        "steps": {
+          "type": "list"
+        }
+      }
+    }
+  }
+}

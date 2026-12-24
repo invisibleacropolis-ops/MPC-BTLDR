@@ -1,0 +1,18 @@
+{
+  "contract": "host",
+  "version": "1.0",
+  "about": "Whoever drives the audio graph: the audio device",
+  "commands": {
+    "host.info": {
+      "args": {}
+    },
+    "host.run": {
+      "args": {
+        "periods": {
+          "type": "int",
+          "needed": true
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "protoss": 1,
+  "id": "tone",
+  "version": "0.1.0",
+  "about": "Practice module: eight voices",
+  "exec": "bin/protoss-tone",
+  "provides": {
+    "tone": "1.0"
+  },
+  "requires": {
+    "core": "1.0",
+    "rt": "1.0"
+  },
+  "ports": [
+    {
+      "name": "notes",
+      "dir": "in",
+      "sort": "events"
+    },
+    {
+      "name": "out",
+      "dir": "out",
+      "sort": "audio",
+      "channels": 2
+    }
+  ],
+  "wires": [
+    [
+      "tone:out",
+      "audio:main"
+    ]
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "contract": "link",
+  "version": "1.0",
+  "about": "The way in for the computer",
+  "commands": {
+    "link.info": {
+      "args": {}
+    },
+    "link.open": {
+      "args": {
+        "how": {
+          "type": "str"
+        }
+      }
+    },
+    "link.close": {
+      "args": {}
+    }
+  }
+}

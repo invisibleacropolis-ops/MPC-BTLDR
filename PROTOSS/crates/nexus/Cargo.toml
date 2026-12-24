@@ -1,0 +1,18 @@
+[package]
+name = "protoss-nexus"
+description = "The core: starts, joins, watches, upgrades and rolls back the modules, and carries every command between them"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base.workspace = true
+contract.workspace = true
+rt.workspace = true
+
+[dev-dependencies]
+module.workspace = true
+
+[lints]
+workspace = true

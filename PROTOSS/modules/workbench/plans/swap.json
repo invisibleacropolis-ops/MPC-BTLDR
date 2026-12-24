@@ -1,0 +1,62 @@
+{
+ "about": "Restart a module again and again while the song plays: how long is a request held up, and is anyone late?",
+ "needs": [
+  "clock"
+ ],
+ "vars": {
+  "module": "tone",
+  "ask": "tone.count",
+  "times": 10
+ },
+ "steps": [
+  {
+   "do": "clock.start"
+  },
+  {
+   "sleep_ms": 300
+  },
+  {
+   "do": "rt.reset"
+  },
+  {
+   "repeat": "$times",
+   "steps": [
+    {
+     "do": "module.restart",
+     "args": {
+      "id": "$module"
+     },
+     "time": "restart_ms"
+    },
+    {
+     "do": "$ask",
+     "time": "answer_ms"
+    },
+    {
+     "sleep_ms": 100
+    },
+    {
+     "do": "rt.stats",
+     "expect": [
+      [
+       "left_out",
+       "len",
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "do": "rt.stats",
+   "save": {
+    "late": "late"
+   }
+  }
+ ],
+ "always": [
+  {
+   "do": "clock.stop"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+  "contract": "test",
+  "version": "1.0",
+  "about": "Test plans",
+  "commands": {
+    "test.list": {
+      "args": {}
+    },
+    "test.run": {
+      "args": {
+        "plan": {
+          "type": "any",
+          "needed": true
+        },
+        "vars": {
+          "type": "obj"
+        }
+      }
+    },
+    "test.result": {
+      "args": {
+        "of": {
+          "type": "any",
+          "needed": true
+        },
+        "text": {
+          "type": "bool"
+        }
+      }
+    },
+    "test.compare": {
+      "args": {
+        "a": {
+          "type": "any",
+          "needed": true
+        },
+        "b": {
+          "type": "any",
+          "needed": true
+        }
+      }
+    }
+  }
+}

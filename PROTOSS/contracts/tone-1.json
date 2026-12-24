@@ -1,0 +1,21 @@
+{
+  "contract": "tone",
+  "version": "1.0",
+  "about": "Practice voices, first version",
+  "commands": {
+    "tone.play": {
+      "args": {
+        "key": {
+          "type": "int",
+          "needed": true
+        },
+        "vel": {
+          "type": "int"
+        }
+      }
+    },
+    "tone.count": {
+      "args": {}
+    }
+  }
+}

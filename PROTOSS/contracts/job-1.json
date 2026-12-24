@@ -1,0 +1,37 @@
+{
+  "contract": "job",
+  "version": "1.0",
+  "about": "Work that takes longer",
+  "commands": {
+    "job.list": {
+      "args": {}
+    },
+    "job.info": {
+      "args": {
+        "id": {
+          "type": "int",
+          "needed": true
+        }
+      }
+    },
+    "job.wait": {
+      "args": {
+        "id": {
+          "type": "int",
+          "needed": true
+        },
+        "ms": {
+          "type": "int"
+        }
+      }
+    },
+    "job.cancel": {
+      "args": {
+        "id": {
+          "type": "int",
+          "needed": true
+        }
+      }
+    }
+  }
+}

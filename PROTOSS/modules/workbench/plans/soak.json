@@ -1,0 +1,84 @@
+{
+ "about": "Leave the song running and look every second. For the night before a release: wb run soak seconds=28800 --detach",
+ "needs": [
+  "clock"
+ ],
+ "vars": {
+  "seconds": 30
+ },
+ "steps": [
+  {
+   "do": "clock.start"
+  },
+  {
+   "sleep_ms": 500
+  },
+  {
+   "do": "rt.reset"
+  },
+  {
+   "do": "host.info",
+   "save": {
+    "behind_before": "behind"
+   }
+  },
+  {
+   "repeat": "$seconds",
+   "steps": [
+    {
+     "sleep_ms": 1000
+    },
+    {
+     "do": "rt.stats",
+     "save": {
+      "late": "late"
+     },
+     "expect": [
+      [
+       "left_out",
+       "len",
+       0
+      ]
+     ]
+    },
+    {
+     "do": "sys.info",
+     "save": {
+      "mb_free": "memory_mb.free"
+     }
+    },
+    {
+     "do": "module.list",
+     "expect": [
+      [
+       "",
+       "exists",
+       true
+      ]
+     ],
+     "time": "answer_ms"
+    }
+   ]
+  },
+  {
+   "do": "core.log",
+   "args": {
+    "last": 200
+   },
+   "save": {
+    "log": ""
+   }
+  },
+  {
+   "do": "host.info",
+   "save": {
+    "behind": "behind"
+   }
+  }
+ ],
+ "always": [
+  {
+   "do": "clock.stop"
+  }
+ ]
+}
