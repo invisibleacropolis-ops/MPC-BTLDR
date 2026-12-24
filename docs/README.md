@@ -28,6 +28,7 @@ All hardware facts, partition tables, kernel options, and bootloader behaviors i
 | [architecture-overview.md](03-custom-os-build-guide/architecture-overview.md) | Two-partition removable-media OS design (Boot/Launcher FAT/exFAT + Custom ARM64 Linux `ext4`/`squashfs` rootfs), namespace/chroot isolation, audio/GPU stack choices, and recovery safety net. |
 | [step-by-step-bootable-image.md](03-custom-os-build-guide/step-by-step-bootable-image.md) | **Actionable end-to-end guide**: build a bootable Debian/Alpine ARM64 SD card or USB OS image, install the MPC 3.11 Launcher + `autorun.sh`, boot into your custom Linux OS, and verify hardware. |
 | [hardware-bringup-checklist.md](03-custom-os-build-guide/hardware-bringup-checklist.md) | Sequenced bring-up protocol (recovery → display → touch → audio → MIDI surface handshake → Mali-G610 Panthor GPU → Wi-Fi/BT/USB-C) based on lessons learned on Gen 2 hardware. |
+| [gpu-mali-g610-role.md](03-custom-os-build-guide/gpu-mali-g610-role.md) | **Design decision:** the GUI does not use the Mali-G610 (display controller first); the GPU is an optional helper for big calculations that can be late. Good uses, rules, and what to measure on the unit. |
 | [yocto-meta-az0x-guide.md](03-custom-os-build-guide/yocto-meta-az0x-guide.md) | How to build an ABI-matched Yocto `scarthgap` image (`cortexa76-cortexa55`, `glibc 2.39`, `gcc 13.4`) and compile `linux-imb 6.18.44` / `u-boot-imb` from source for custom kernel development or SBC prototyping. |
 
 ### 4. Community Research & GPL Manifests (`04-community-and-resources/`)

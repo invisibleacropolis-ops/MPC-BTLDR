@@ -24,6 +24,7 @@ Adapted from real Gen 2 hardware lessons in [`extracted-sources/community-refere
 - [ ] Verified `panthor` kernel module loads (`lsmod | grep panthor`) and `/dev/dri/renderD128` exists.
 - [ ] Verified `/lib/firmware/arm/mali/arch10.8/mali_csffw.bin` is reachable from stock `/lib/firmware`.
 - [ ] Confirmed Mesa Panthor OpenGL ES 3.1 (`es2_info` / `kmscube`) renders at steady 60 fps (`GL_RENDERER` shows `Mali-G610`, NOT `llvmpipe`).
+- [ ] Before using the GPU for calculations: the measurements in [gpu-mali-g610-role.md](gpu-mali-g610-role.md), section 5.
 
 ## Stage 3 — Capacitive Multi-Touchscreen (`ilitek,ili2117`)
 - [ ] Located touchscreen dynamically by `/sys/class/input/event*/device/name` (never hardcoded `eventN`).

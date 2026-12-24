@@ -19,7 +19,7 @@ Sources verified from:
 - **Native Panel Geometry:** **800 × 1280** (portrait hardware scanout)
 - **Logical Orientation:** `rotation = <270>` in DTS → **1280 × 800 landscape UI**
 - **Backlight:** PWM backlight on `pwm8` (`enable-gpios = gpio3 RK_PC6`), 33 brightness steps (`0..1000`, default index `29`), controllable via `/sys/class/backlight/*/brightness`
-- **3D GPU:** ARM **Mali-G610** supported by mainline open-source **`panthor`** kernel module (`CONFIG_DRM_PANTHOR=m`), compatible with standard Mesa (`mesa-vulkan-drivers` / `libgl1-mesa-dri` with Panfrost/Panthor in Debian Trixie/Bookworm-backports or Yocto)
+- **3D GPU:** ARM **Mali-G610** supported by mainline open-source **`panthor`** kernel module (`CONFIG_DRM_PANTHOR=m`), compatible with standard Mesa (`mesa-vulkan-drivers` / `libgl1-mesa-dri` with Panfrost/Panthor in Debian Trixie/Bookworm-backports or Yocto). Our GUI does not use it; what it is for: [gpu-mali-g610-role.md](../03-custom-os-build-guide/gpu-mali-g610-role.md)
 - **NPU:** Rockchip RK3588 NPU supported by mainline **`rocket`** accel driver (`CONFIG_DRM_ACCEL_ROCKET=m`)
 
 ### Crucial Programming Notes
