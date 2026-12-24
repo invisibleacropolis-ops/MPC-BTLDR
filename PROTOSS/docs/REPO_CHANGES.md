@@ -8,6 +8,7 @@ detailed work list of each repo is in that repo, in `docs/PROTOSS.md`.
 | `audio`: sound devices, the device's clock, tempo and transport | `host@1`, `clock@1` | MPC-SEQ |
 | `seq`: sequencer, generators, MIDI effects | `seq@1` | MPC-SEQ |
 | `panel`: pads, knobs, buttons, MIDI ports | `surface@1`, `midi@1` | MPC-SEQ |
+| `pages`: the sequencer's pages | `pages@1` | MPC-SEQ |
 | `voices`: the internal voices | `voice@1` | HARMrust |
 | `gui`: the shell around the pages; each page comes from its module | `gui@1` | MPC-GUI |
 

@@ -237,8 +237,9 @@ impl Nexus {
                 let n = self.live.remove(&m).ok_or_else(|| self.absent(&m))?;
                 self.down.insert(m.clone());
                 self.wire();
-                self.ask(&n, "_.save", Value::new(), Then::Saved(m), 1_500);
+                self.ask(&n, "_.save", Value::new(), Then::Saved(m.clone()), 1_500);
                 self.retire(&n);
+                self.publish(None, "module.stopped", &obj! { "module" => m });
                 done()
             }
             "module.start" => {
