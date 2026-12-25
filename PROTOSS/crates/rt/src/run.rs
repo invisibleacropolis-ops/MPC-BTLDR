@@ -20,6 +20,7 @@ pub struct Io {
     ein: Vec<Event>,
     eout: Vec<Event>,
     lost: u32,
+    hold: bool,
     frames: usize,
     used: usize,
     /// The last period whose events were heard, of every slot; for ports that hear the same period, and for those that hear the one before.
@@ -32,7 +33,7 @@ impl Io {
     /// `outs` audio channels are written.
     pub fn new(outs: usize) -> Io {
         let ch = |n| (0..n).map(|_| vec![0.0; FRAMES]).collect();
-        Io { ain: ch(CHANNELS), aout: ch(CHANNELS), ein: Vec::with_capacity(4 * EVENTS), eout: Vec::with_capacity(EVENTS), lost: 0, frames: 0, used: outs.min(CHANNELS),
+        Io { ain: ch(CHANNELS), aout: ch(CHANNELS), ein: Vec::with_capacity(4 * EVENTS), eout: Vec::with_capacity(EVENTS), lost: 0, hold: false, frames: 0, used: outs.min(CHANNELS),
              heard: None, kept: VecDeque::with_capacity(KEPT) }
     }
     /// An audio channel that comes in (everything wired to it, added up).
@@ -59,11 +60,17 @@ impl Io {
         fits
     }
 
+    /// The song must not start here yet: something that has to be there with its first sample is still being fetched. Said anew in every period while
+    /// it is so. Whoever keeps the transport waits, but not for ever; a song that runs already is not stopped by it.
+    pub fn hold(&mut self) {
+        self.hold = true;
+    }
+
     /// Get ready to write a period of this length.
     pub fn begin(&mut self, frames: usize) {
         self.frames = frames.min(FRAMES);
         self.eout.clear();
-        self.lost = 0;
+        (self.lost, self.hold) = (0, false);
         for a in &mut self.aout[..self.used] {
             a[..self.frames].fill(0.0);
         }
@@ -133,6 +140,7 @@ impl Io {
     fn give(&mut self, s: &Slot, cycle: u32) {
         self.aout[..self.used].iter().enumerate().for_each(|(c, a)| s.audio(c, &a[..self.frames]));
         s.events(&self.eout, self.lost);
+        s.hold(self.hold);
         let age = |c: u32| cycle.wrapping_sub(c);
         while self.kept.front().is_some_and(|k| age(k.0) > OLD) {
             self.kept.pop_front();
@@ -201,6 +209,8 @@ impl Seat {
 pub struct Report {
     /// Modules that were late.
     pub late: u32,
+    /// Modules that are not ready for the song to start ([`Io::hold`]).
+    pub holds: u32,
     /// Time from start to end, ns.
     pub took: i64,
 }
@@ -244,7 +254,7 @@ impl Host {
         self.io.give(&self.own, self.cycle);
         self.desk.block(&b);
         self.own.done(self.cycle);
-        let mut late = 0;
+        let (mut late, mut holds) = (0, 0);
         let stages = self.graph.stages.iter().filter(|s| !s.is_empty()).count();
         for (n, stage) in self.graph.stages.iter().filter(|s| !s.is_empty()).enumerate() {
             for s in stage {
@@ -286,6 +296,7 @@ impl Host {
                     sys::wait(done, d, until);
                 }
                 if on_time {
+                    holds += self.arena.holds(s) as u32;
                     self.strikes[s] = 0;
                     continue;
                 }
@@ -303,6 +314,6 @@ impl Host {
         self.io.gather(&self.arena, &self.graph, self.slot, &b);
         let took = sys::now() - start;
         self.own.count(took, 0);
-        Report { late, took }
+        Report { late, holds, took }
     }
 }

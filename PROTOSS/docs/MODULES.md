@@ -93,6 +93,7 @@ impl Node for Play {
 - Return it from `Module::node`. It runs on a thread of its own with real-time priority.
 - It must not wait, allocate, lock, print or call the bus. `Knobs` (parameters) and `rt::Post` (events from `call`) are safe to use.
 - Position comes from `b.sample` and `b.beat`, never from counting periods: a period can be missed.
+- Not ready for the song to start, because something has to be read from the card first? Call `io.hold()` in every period while the song stands. Whoever keeps the transport waits, for a limited time (`rt` 1.3).
 - `b.free`: the graph runs as fast as it goes (tests, export). The result has to be the same.
 
 ## Adapters

@@ -212,3 +212,21 @@ fn who_hangs_is_silent_and_left_out_and_comes_back() {
     t.into_iter().for_each(|t| t.join().unwrap());
     std::fs::remove_file(p).unwrap();
 }
+
+#[test]
+fn whoever_is_not_ready_says_so_for_that_period_only() {
+    let (p, a, d) = arena("hold");
+    let quit = Arc::new(AtomicBool::new(false));
+    let t = [
+        seat(&p, 1, &quit, |b, io| if b.sample / 128 % 3 == 1 { io.hold() }),
+        seat(&p, 2, &quit, |b, io| if b.sample / 128 % 5 == 1 { io.hold() }),
+    ];
+    d.play(&a, &Graph::new(Some(0), &[0, 1, 2], &[audio(1, 0), audio(2, 0)]).unwrap());
+    let mut h = Host::take(Arena::open(&p).unwrap(), 0, 2).unwrap();
+    for n in 0..60i64 {
+        assert_eq!(h.cycle(&free(n * 128)).holds, (n % 3 == 1) as u32 + (n % 5 == 1) as u32, "period {n}");
+    }
+    quit.store(true, Relaxed);
+    t.into_iter().for_each(|t| t.join().unwrap());
+    std::fs::remove_file(p).unwrap();
+}

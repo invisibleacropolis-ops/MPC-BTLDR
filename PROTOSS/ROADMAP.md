@@ -11,6 +11,7 @@ The only list of what is done and what comes next. Measurements on the unit: doc
 - `wb`
 - The real modules, in their own repos: `clock`, `audio`, `seq`, `panel`, `voices`, `gui`, and a first page (`system`). A test starts all of them and replaces each while a song plays
 - Two modules may hear each other: a `late` port takes what was sent a period before (`rt` 1.1)
+- A module can say that it is not ready for the song to start (`Io::hold`, `rt` 1.3): whoever keeps the transport waits for it, for a limited time
 - Card builder, start script, write guard: rehearsed with stand-ins for systemd and mount
 
 ## Next

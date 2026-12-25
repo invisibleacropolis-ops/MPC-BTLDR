@@ -46,6 +46,7 @@ const DONE: usize = 0;
 const EV_COUNT: usize = 4;
 const EV_LOST: usize = 8;
 const KEPT_COUNT: usize = 12;
+const HOLD: usize = 16; // it cannot start here yet
 const STATS: usize = 64;
 const HIST: usize = 128;
 const TICK: usize = 1024; // a driver's: number, frames, device, latencies; time and position
@@ -223,6 +224,11 @@ impl Arena {
         self.all.w32(GRAPHS + NEXT).load(Acquire).min(2)
     }
 
+    /// In its last period it was not ready to start where the song stands.
+    pub(crate) fn holds(&self, slot: usize) -> bool {
+        self.all.w32(SLOT0 + slot * REGION + HOLD).load(Relaxed) != 0
+    }
+
     pub(crate) fn ticks(&self, slot: usize) -> &AtomicU32 {
         self.all.w32(SLOT0 + slot * REGION + TICK)
     }
@@ -360,6 +366,9 @@ impl Slot {
         q(3).fetch_max(w, Relaxed);
         q(4).fetch_add(w, Relaxed);
         self.0.w32(HIST + 4 * class(t)).fetch_add(1, Relaxed);
+    }
+    pub fn hold(&self, on: bool) {
+        self.0.w32(HOLD).store(on as u32, Relaxed);
     }
     pub fn done(&self, cycle: u32) {
         self.0.w32(DONE).store(cycle, Release);
